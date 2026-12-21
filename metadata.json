@@ -1,6 +1,6 @@
 {
   "name": "初禾心研 — 幼儿发展心理学测评与科学育儿平台",
-  "description": "面向 0-6 岁儿童的心理学专业评估框架与大数据科学育儿建议平台，包含家长端测评框架展示与开发人员后台题目及 API 接口配置工作台。",
+  "description": "幼儿心理测评与研发管理平台。",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

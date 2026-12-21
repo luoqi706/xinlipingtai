@@ -13,6 +13,24 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import {
+  DOT_ASSETS,
+  DOT_FORMAL_TRIALS,
+  DOT_PRACTICE_TRIALS,
+  DOT_TIMING,
+} from '../data/dotComparisonData';
+import {
+  MENTAL_ROTATION_ASSETS,
+  MENTAL_ROTATION_FORMAL_TRIALS,
+  MENTAL_ROTATION_PRACTICE_TRIALS,
+  MENTAL_ROTATION_TIMING,
+} from '../data/mentalRotationData';
+import {
+  NUMBER_SEQUENCE_ASSETS,
+  NUMBER_SEQUENCE_FORMAL_TRIALS,
+  NUMBER_SEQUENCE_PRACTICE_TRIALS,
+  NUMBER_SEQUENCE_TIMING,
+} from '../data/numberSequenceData';
 import { API_CONTRACT_SNIPPET } from '../data/frameworkCatalog';
 import {
   fetchIntegrationConfigs,
@@ -387,7 +405,11 @@ export function DeveloperWorkbench({
                         {mod.title}
                       </p>
                       <p className="mt-1 text-xs text-[#5A665E] tabular-nums">
-                        已录入 {mod.questions.length} 题 / 规划 {mod.plannedItemCount} 题
+                        {mod.runnerType === 'dot-comparison' ||
+                        mod.runnerType === 'mental-rotation' ||
+                        mod.runnerType === 'number-sequence'
+                          ? '已载入 2 + 50 题素材'
+                          : `已录入 ${mod.questions.length} 题 / 规划 ${mod.plannedItemCount} 题`}
                       </p>
                     </button>
                   );
@@ -622,180 +644,331 @@ export function DeveloperWorkbench({
                     </p>
                   </div>
 
-                  {/* Question Authoring Builder */}
-                  <div className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-5">
-                    <div className="flex items-center justify-between pb-4 border-b border-[#E4E8E2]">
-                      <div>
-                        <h3 className="font-display text-base font-semibold text-[#1B241F]">
-                          后台题目编写区（共 {selectedModule.questions.length} 题）
-                        </h3>
-                        <p className="text-xs text-[#5A665E]">
-                          录入后的题目将同步绑定至前端测评容器与 JSON 数据结构，不向未授权访客暴露编辑权限。
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={onPreviewInFrontstage}
-                        className="text-xs font-medium text-[#2E5B45] hover:underline underline-offset-4 cursor-pointer"
-                      >
-                        去家长端预览效果 →
-                      </button>
-                    </div>
-
-                    <form onSubmit={handleAddQuestion} className="space-y-4 pb-5 border-b border-[#E4E8E2]">
-                      <div className="space-y-1.5">
-                        <label htmlFor="q-prompt" className="text-xs font-medium text-[#1B241F]">
-                          题目题干内容 *
-                        </label>
-                        <textarea
-                          id="q-prompt"
-                          rows={2}
-                          required
-                          value={qPrompt}
-                          onChange={(e) => setQPrompt(e.target.value)}
-                          placeholder="输入专业心理观察题干（例如：在面对积木倒塌等小挫折时，孩子能够尝试再次搭起或寻求温和协助）"
-                          className="w-full px-3.5 py-2 text-sm bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div className="space-y-1.5">
-                          <label htmlFor="q-subdim" className="text-xs font-medium text-[#1B241F]">
-                            子维度标签
-                          </label>
-                          <input
-                            id="q-subdim"
-                            value={qSubDim}
-                            onChange={(e) => setQSubDim(e.target.value)}
-                            placeholder={selectedModule.domain}
-                            className="w-full px-3 py-2 text-xs bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
-                          />
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label htmlFor="q-format" className="text-xs font-medium text-[#1B241F]">
-                            作答量表格式
-                          </label>
-                          <select
-                            id="q-format"
-                            value={qFormat}
-                            onChange={(e) => setQFormat(e.target.value as QuestionFormat)}
-                            className="w-full px-3 py-2 text-xs bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
-                          >
-                            <option value="likert-5">5 点李克特频率量表</option>
-                            <option value="single-choice">行为情境单选题</option>
-                            <option value="observation">家长观察分级评价</option>
-                          </select>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label htmlFor="q-weight" className="text-xs font-medium text-[#1B241F]">
-                            计分权重
-                          </label>
-                          <input
-                            id="q-weight"
-                            type="number"
-                            step="0.5"
-                            min="0.5"
-                            max="5"
-                            value={qWeight}
-                            onChange={(e) => setQWeight(Number(e.target.value))}
-                            className="w-full px-3 py-2 text-xs font-mono tabular-nums bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
-                          />
-                        </div>
-                      </div>
-
-                      {qFormat === 'single-choice' && (
-                        <div className="space-y-1.5">
-                          <label htmlFor="q-options" className="text-xs font-medium text-[#1B241F]">
-                            自定义选项（用逗号或换行分隔）
-                          </label>
-                          <input
-                            id="q-options"
-                            value={qCustomOptions}
-                            onChange={(e) => setQCustomOptions(e.target.value)}
-                            placeholder="主动尝试解决, 寻求成人提示, 回避该任务"
-                            className="w-full px-3 py-2 text-xs bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
-                          />
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <label className="inline-flex items-center gap-2 text-xs text-[#5A665E] cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={qReverse}
-                            onChange={(e) => setQReverse(e.target.checked)}
-                            className="accent-[#2E5B45]"
-                          />
-                          <span>反向计分题目（Reverse-scored）</span>
-                        </label>
-
-                        <button
-                          type="submit"
-                          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#2E5B45] hover:bg-[#234735] rounded-lg transition-colors cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>添加至当前测评项目</span>
-                        </button>
-                      </div>
-                    </form>
-
-                    {/* Authored Questions List */}
-                    {selectedModule.questions.length === 0 ? (
-                      <div className="py-8 text-center space-y-1.5">
-                        <p className="text-sm font-medium text-[#1B241F]">
-                          当前量表尚未录入具体测试题目
-                        </p>
-                        <p className="text-xs text-[#5A665E]">
-                          可通过上方表单直接编写题干并加入此测评模块；家长端此时仅显示预留结构槽位。
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-[#ECEFE9]">
-                        {selectedModule.questions.map((item, idx) => (
-                          <div
-                            key={item.id}
-                            className="py-3.5 flex items-start justify-between gap-4"
-                          >
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2 text-xs text-[#5A665E] font-mono tabular-nums">
-                                <span>Q{String(idx + 1).padStart(2, '0')}</span>
-                                <span aria-hidden="true">·</span>
-                                <span className="font-sans">{item.subDimension}</span>
-                                <span aria-hidden="true">·</span>
-                                <span className="font-sans">
-                                  {item.format === 'likert-5'
-                                    ? '5点量表'
-                                    : item.format === 'single-choice'
-                                      ? '单选题'
-                                      : '观察分级'}
-                                </span>
-                                <span aria-hidden="true">·</span>
-                                <span>权重 {item.weight}</span>
-                                {item.reverseScored && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="font-sans text-[#9A5B25]">反向计分</span>
-                                  </>
-                                )}
-                              </div>
-                              <p className="text-sm text-[#1B241F]">{item.prompt}</p>
+                  {/* Loaded Experiment Asset Manifest OR Custom Question Builder */}
+                  {selectedModule.runnerType === 'dot-comparison' ||
+                  selectedModule.runnerType === 'mental-rotation' ||
+                  selectedModule.runnerType === 'number-sequence' ? (
+                    (() => {
+                      const isDot = selectedModule.runnerType === 'dot-comparison';
+                      const isNumberSeq = selectedModule.runnerType === 'number-sequence';
+                      const assets = isDot
+                        ? DOT_ASSETS
+                        : isNumberSeq
+                        ? NUMBER_SEQUENCE_ASSETS
+                        : MENTAL_ROTATION_ASSETS;
+                      const timing = isDot
+                        ? DOT_TIMING
+                        : isNumberSeq
+                        ? NUMBER_SEQUENCE_TIMING
+                        : MENTAL_ROTATION_TIMING;
+                      const practiceList = isDot
+                        ? DOT_PRACTICE_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.leftDots} / ${t.rightDots}`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : isNumberSeq
+                        ? NUMBER_SEQUENCE_PRACTICE_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.sequencePrompt} [${t.leftOption} | ${t.rightOption}]`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : MENTAL_ROTATION_PRACTICE_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: t.targetSideLabel,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }));
+                      const formalList = isDot
+                        ? DOT_FORMAL_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.leftDots} / ${t.rightDots}`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : isNumberSeq
+                        ? NUMBER_SEQUENCE_FORMAL_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.sequencePrompt} [${t.leftOption} | ${t.rightOption}]`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : MENTAL_ROTATION_FORMAL_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: t.targetSideLabel,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }));
+                      return (
+                        <div className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-5">
+                          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E4E8E2]">
+                            <div>
+                              <h3 className="font-display text-base font-semibold text-[#1B241F]">
+                                已载入实验序列（练习 {practiceList.length} + 正式 {formalList.length}）
+                              </h3>
+                              <p className="text-xs text-[#5A665E] font-mono tabular-nums mt-0.5">
+                                空屏 {timing.blankIntervalMs}ms · 反馈 {timing.feedbackDurationMs}ms · 单题上限 {timing.maxTrialResponseMs}ms · 正式限时 {timing.formalTimeLimitMs / 1000}s
+                              </p>
                             </div>
-
                             <button
                               type="button"
-                              onClick={() => handleDeleteQuestion(item.id)}
-                              aria-label="移除该题目"
-                              className="p-1.5 text-[#5A665E] hover:text-[#B43C3C] rounded-md transition-colors cursor-pointer shrink-0"
+                              onClick={onPreviewInFrontstage}
+                              className="text-xs font-medium text-[#2E5B45] hover:underline underline-offset-4 cursor-pointer"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              返回站点启动测验 →
                             </button>
                           </div>
-                        ))}
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            {[
+                              { label: '练习指导语', src: assets.practiceIntro },
+                              { label: '正式指导语', src: assets.formalIntro },
+                              { label: '正确反馈', src: assets.feedbackRight },
+                              { label: '错误反馈', src: assets.feedbackWrong },
+                            ].map((asset) => (
+                              <div
+                                key={asset.label}
+                                className="border border-[#E4E8E2] rounded-xl overflow-hidden bg-black"
+                              >
+                                <div className="aspect-video flex items-center justify-center">
+                                  <img
+                                    src={asset.src}
+                                    alt={asset.label}
+                                    className="w-full h-full object-contain"
+                                  />
+                                </div>
+                                <div className="px-2.5 py-1.5 bg-[#F7F8F6] text-[11px] text-[#5A665E] font-medium">
+                                  {asset.label}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="border border-[#E4E8E2] rounded-xl overflow-hidden">
+                            <div className="overflow-x-auto max-h-[420px]">
+                              <table className="w-full text-xs text-left">
+                                <thead className="bg-[#F2F5F1] text-[#5A665E] sticky top-0">
+                                  <tr>
+                                    <th className="py-2.5 px-3 font-medium">试次</th>
+                                    <th className="py-2.5 px-3 font-medium">阶段</th>
+                                    <th className="py-2.5 px-3 font-medium">预览</th>
+                                    <th className="py-2.5 px-3 font-medium">图片名</th>
+                                    <th className="py-2.5 px-3 font-medium">
+                                      {isDot ? '左/右点数' : isNumberSeq ? '序列 / 选项' : '正确方向'}
+                                    </th>
+                                    <th className="py-2.5 px-3 font-medium">正确键</th>
+                                    <th className="py-2.5 px-3 font-medium">反馈</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#ECEFE9] font-mono tabular-nums">
+                                  {[...practiceList, ...formalList].map((trial) => (
+                                    <tr key={`${trial.phase}-${trial.trialNumber}`} className="hover:bg-[#F7F8F6]">
+                                      <td className="py-2 px-3">{trial.trialNumber}</td>
+                                      <td className="py-2 px-3 font-sans">
+                                        {trial.phase === 'practice' ? '练习' : '正式'}
+                                      </td>
+                                      <td className="py-1.5 px-3">
+                                        <img
+                                          src={trial.imagePath}
+                                          alt={trial.imageName}
+                                          loading="lazy"
+                                          className="w-16 h-9 object-contain bg-black rounded"
+                                        />
+                                      </td>
+                                      <td className="py-2 px-3">{trial.imageName}</td>
+                                      <td className="py-2 px-3 font-sans">{trial.detail}</td>
+                                      <td className="py-2 px-3 font-semibold text-[#2E5B45]">
+                                        {trial.correctKey}
+                                      </td>
+                                      <td className="py-2 px-3 font-sans text-[#5A665E]">
+                                        {trial.hasFeedback ? '有' : '无'}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    <div className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-5">
+                      <div className="flex items-center justify-between pb-4 border-b border-[#E4E8E2]">
+                        <div>
+                          <h3 className="font-display text-base font-semibold text-[#1B241F]">
+                            后台题目编写区（共 {selectedModule.questions.length} 题）
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={onPreviewInFrontstage}
+                          className="text-xs font-medium text-[#2E5B45] hover:underline underline-offset-4 cursor-pointer"
+                        >
+                          返回首页预览 →
+                        </button>
                       </div>
-                    )}
-                  </div>
+
+                      <form onSubmit={handleAddQuestion} className="space-y-4 pb-5 border-b border-[#E4E8E2]">
+                        <div className="space-y-1.5">
+                          <label htmlFor="q-prompt" className="text-xs font-medium text-[#1B241F]">
+                            题目题干内容 *
+                          </label>
+                          <textarea
+                            id="q-prompt"
+                            rows={2}
+                            required
+                            value={qPrompt}
+                            onChange={(e) => setQPrompt(e.target.value)}
+                            placeholder="输入题干内容"
+                            className="w-full px-3.5 py-2 text-sm bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div className="space-y-1.5">
+                            <label htmlFor="q-subdim" className="text-xs font-medium text-[#1B241F]">
+                              子维度标签
+                            </label>
+                            <input
+                              id="q-subdim"
+                              value={qSubDim}
+                              onChange={(e) => setQSubDim(e.target.value)}
+                              placeholder={selectedModule.domain}
+                              className="w-full px-3 py-2 text-xs bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                            />
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label htmlFor="q-format" className="text-xs font-medium text-[#1B241F]">
+                              作答量表格式
+                            </label>
+                            <select
+                              id="q-format"
+                              value={qFormat}
+                              onChange={(e) => setQFormat(e.target.value as QuestionFormat)}
+                              className="w-full px-3 py-2 text-xs bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                            >
+                              <option value="likert-5">5 点李克特量表</option>
+                              <option value="single-choice">单选题</option>
+                              <option value="observation">观察分级</option>
+                            </select>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label htmlFor="q-weight" className="text-xs font-medium text-[#1B241F]">
+                              计分权重
+                            </label>
+                            <input
+                              id="q-weight"
+                              type="number"
+                              step="0.5"
+                              min="0.5"
+                              max="5"
+                              value={qWeight}
+                              onChange={(e) => setQWeight(Number(e.target.value))}
+                              className="w-full px-3 py-2 text-xs font-mono tabular-nums bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                            />
+                          </div>
+                        </div>
+
+                        {qFormat === 'single-choice' && (
+                          <div className="space-y-1.5">
+                            <label htmlFor="q-options" className="text-xs font-medium text-[#1B241F]">
+                              选项（逗号或换行分隔）
+                            </label>
+                            <input
+                              id="q-options"
+                              value={qCustomOptions}
+                              onChange={(e) => setQCustomOptions(e.target.value)}
+                              className="w-full px-3 py-2 text-xs bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                            />
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <label className="inline-flex items-center gap-2 text-xs text-[#5A665E] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={qReverse}
+                              onChange={(e) => setQReverse(e.target.checked)}
+                              className="accent-[#2E5B45]"
+                            />
+                            <span>反向计分</span>
+                          </label>
+
+                          <button
+                            type="submit"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#2E5B45] hover:bg-[#234735] rounded-lg transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>添加题目</span>
+                          </button>
+                        </div>
+                      </form>
+
+                      {selectedModule.questions.length === 0 ? (
+                        <div className="py-8 text-center text-xs text-[#5A665E]">
+                          暂无题目
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-[#ECEFE9]">
+                          {selectedModule.questions.map((item, idx) => (
+                            <div
+                              key={item.id}
+                              className="py-3.5 flex items-start justify-between gap-4"
+                            >
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2 text-xs text-[#5A665E] font-mono tabular-nums">
+                                  <span>Q{String(idx + 1).padStart(2, '0')}</span>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-sans">{item.subDimension}</span>
+                                  <span aria-hidden="true">·</span>
+                                  <span>权重 {item.weight}</span>
+                                  {item.reverseScored && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="font-sans text-[#9A5B25]">反向</span>
+                                    </>
+                                  )}
+                                </div>
+                                <p className="text-sm text-[#1B241F]">{item.prompt}</p>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteQuestion(item.id)}
+                                aria-label="移除该题目"
+                                className="p-1.5 text-[#5A665E] hover:text-[#B43C3C] rounded-md transition-colors cursor-pointer shrink-0"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               ) : null}
             </div>

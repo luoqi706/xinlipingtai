@@ -1,4 +1,10 @@
-import { HealthStatusResponse, IntegrationSlotConfig, PingTestResult } from '../types';
+import {
+  AiAnalysisResult,
+  HealthStatusResponse,
+  IntegrationSlotConfig,
+  PingTestResult,
+  SessionRecordSummary,
+} from '../types';
 
 export async function fetchServerHealth(): Promise<HealthStatusResponse> {
   const response = await fetch('/api/health');
@@ -60,4 +66,25 @@ export async function submitAssessmentShell(payload: {
     throw new Error('测评网关提交失败');
   }
   return response.json();
+}
+
+export async function generateAiAnalysis(payload: {
+  scope: 'session' | 'overall';
+  profileId: string;
+  sessions: SessionRecordSummary[];
+}): Promise<AiAnalysisResult> {
+  const response = await fetch('/api/analysis/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = (await response.json().catch(() => ({}))) as {
+    ok?: boolean;
+    analysis?: AiAnalysisResult;
+    error?: string;
+  };
+  if (!response.ok || !data.ok || !data.analysis) {
+    throw new Error(data.error || 'AI 分析生成失败，请稍后重试。');
+  }
+  return data.analysis;
 }
