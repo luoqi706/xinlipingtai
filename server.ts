@@ -459,6 +459,7 @@ async function startServer() {
   const port = Number(process.env.PORT) || 3000;
 
   app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: false }));
 
   // 1. 健康检查（仅返回布尔状态，不返回密钥）
   app.get('/api/health', (_req, res) => {
@@ -473,13 +474,32 @@ async function startServer() {
     });
   });
 
+  const normalizePasscode = (value: string): string =>
+    value
+      .normalize('NFKC')
+      .replace(/[\u200B-\u200D\uFEFF\u00A0]/g, '')
+      .trim();
+
   // 1b. 研发后台口令校验
   app.post('/api/admin/verify', (req, res) => {
-    const { password } = req.body as { password?: string };
-    const expectedPassword = '123456ssd';
-    if (typeof password === 'string' && password.trim() === expectedPassword) {
-      res.json({ ok: true });
-      return;
+    res.setHeader('Cache-Control', 'no-store');
+    const body =
+      req.body && typeof req.body === 'object'
+        ? (req.body as { password?: unknown })
+        : {};
+    const rawPassword = typeof body.password === 'string' ? body.password.slice(0, 256) : '';
+    const cleanedPassword = normalizePasscode(rawPassword);
+    const expectedPassword = normalizePasscode(
+      process.env.ADMIN_PASSWORD || '123456ssd'
+    );
+
+    if (cleanedPassword.length > 0 && expectedPassword.length > 0) {
+      const provided = Buffer.from(cleanedPassword, 'utf8');
+      const expected = Buffer.from(expectedPassword, 'utf8');
+      if (provided.length === expected.length && crypto.timingSafeEqual(provided, expected)) {
+        res.json({ ok: true });
+        return;
+      }
     }
     res.status(401).json({ ok: false, error: '密码错误' });
   });
