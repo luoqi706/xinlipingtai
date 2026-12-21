@@ -26,6 +26,12 @@ import {
   MENTAL_ROTATION_TIMING,
 } from '../data/mentalRotationData';
 import {
+  MORPHEME_ASSETS,
+  MORPHEME_FORMAL_TRIALS,
+  MORPHEME_PRACTICE_TRIALS,
+  MORPHEME_TIMING,
+} from '../data/morphemeAwarenessData';
+import {
   NUMBER_SEQUENCE_ASSETS,
   NUMBER_SEQUENCE_FORMAL_TRIALS,
   NUMBER_SEQUENCE_PRACTICE_TRIALS,
@@ -409,6 +415,8 @@ export function DeveloperWorkbench({
                         mod.runnerType === 'mental-rotation' ||
                         mod.runnerType === 'number-sequence'
                           ? '已载入 2 + 50 题素材'
+                          : mod.runnerType === 'morpheme-awareness'
+                          ? '已载入 5 + 40 题素材'
                           : `已录入 ${mod.questions.length} 题 / 规划 ${mod.plannedItemCount} 题`}
                       </p>
                     </button>
@@ -647,19 +655,30 @@ export function DeveloperWorkbench({
                   {/* Loaded Experiment Asset Manifest OR Custom Question Builder */}
                   {selectedModule.runnerType === 'dot-comparison' ||
                   selectedModule.runnerType === 'mental-rotation' ||
-                  selectedModule.runnerType === 'number-sequence' ? (
+                  selectedModule.runnerType === 'number-sequence' ||
+                  selectedModule.runnerType === 'morpheme-awareness' ? (
                     (() => {
                       const isDot = selectedModule.runnerType === 'dot-comparison';
                       const isNumberSeq = selectedModule.runnerType === 'number-sequence';
-                      const assets = isDot
+                      const isMorpheme = selectedModule.runnerType === 'morpheme-awareness';
+                      const assets: {
+                        practiceIntro: string;
+                        formalIntro?: string;
+                        feedbackRight?: string;
+                        feedbackWrong?: string;
+                      } = isDot
                         ? DOT_ASSETS
                         : isNumberSeq
                         ? NUMBER_SEQUENCE_ASSETS
+                        : isMorpheme
+                        ? MORPHEME_ASSETS
                         : MENTAL_ROTATION_ASSETS;
                       const timing = isDot
                         ? DOT_TIMING
                         : isNumberSeq
                         ? NUMBER_SEQUENCE_TIMING
+                        : isMorpheme
+                        ? MORPHEME_TIMING
                         : MENTAL_ROTATION_TIMING;
                       const practiceList = isDot
                         ? DOT_PRACTICE_TRIALS.map((t) => ({
@@ -678,6 +697,16 @@ export function DeveloperWorkbench({
                             imagePath: t.imagePath,
                             imageName: t.imageName,
                             detail: `${t.sequencePrompt} [${t.leftOption} | ${t.rightOption}]`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : isMorpheme
+                        ? MORPHEME_PRACTICE_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.targetWord}（${t.morphemeChar}）[${t.leftWord} | ${t.rightWord}]`,
                             correctKey: t.correctKey,
                             hasFeedback: t.hasFeedback,
                           }))
@@ -710,6 +739,16 @@ export function DeveloperWorkbench({
                             correctKey: t.correctKey,
                             hasFeedback: t.hasFeedback,
                           }))
+                        : isMorpheme
+                        ? MORPHEME_FORMAL_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.targetWord}（${t.morphemeChar}）[${t.leftWord} | ${t.rightWord}]`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
                         : MENTAL_ROTATION_FORMAL_TRIALS.map((t) => ({
                             trialNumber: t.trialNumber,
                             phase: t.phase,
@@ -719,6 +758,12 @@ export function DeveloperWorkbench({
                             correctKey: t.correctKey,
                             hasFeedback: t.hasFeedback,
                           }));
+                      const previewAssets = [
+                        { label: '练习指导语', src: assets.practiceIntro, light: isMorpheme },
+                        { label: '正式指导语', src: assets.formalIntro, light: false },
+                        { label: '正确反馈', src: assets.feedbackRight, light: false },
+                        { label: '错误反馈', src: assets.feedbackWrong, light: false },
+                      ].filter((a): a is { label: string; src: string; light: boolean } => Boolean(a.src));
                       return (
                         <div className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-5">
                           <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E4E8E2]">
@@ -740,15 +785,12 @@ export function DeveloperWorkbench({
                           </div>
 
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                            {[
-                              { label: '练习指导语', src: assets.practiceIntro },
-                              { label: '正式指导语', src: assets.formalIntro },
-                              { label: '正确反馈', src: assets.feedbackRight },
-                              { label: '错误反馈', src: assets.feedbackWrong },
-                            ].map((asset) => (
+                            {previewAssets.map((asset) => (
                               <div
                                 key={asset.label}
-                                className="border border-[#E4E8E2] rounded-xl overflow-hidden bg-black"
+                                className={`border border-[#E4E8E2] rounded-xl overflow-hidden ${
+                                  asset.light ? 'bg-white' : 'bg-black'
+                                }`}
                               >
                                 <div className="aspect-video flex items-center justify-center">
                                   <img
@@ -774,7 +816,13 @@ export function DeveloperWorkbench({
                                     <th className="py-2.5 px-3 font-medium">预览</th>
                                     <th className="py-2.5 px-3 font-medium">图片名</th>
                                     <th className="py-2.5 px-3 font-medium">
-                                      {isDot ? '左/右点数' : isNumberSeq ? '序列 / 选项' : '正确方向'}
+                                      {isDot
+                                        ? '左/右点数'
+                                        : isNumberSeq
+                                        ? '序列 / 选项'
+                                        : isMorpheme
+                                        ? '目标词 / 选项'
+                                        : '正确方向'}
                                     </th>
                                     <th className="py-2.5 px-3 font-medium">正确键</th>
                                     <th className="py-2.5 px-3 font-medium">反馈</th>

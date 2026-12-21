@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ArrowRight, ArrowUpRight, Lock } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import editorialBlocksImg from './assets/images/editorial_child_blocks_1797602613076.jpg';
 import editorialParentImg from './assets/images/editorial_parent_reading_1797602613316.jpg';
@@ -18,6 +18,7 @@ import { StimulusExperimentRunner } from './components/StimulusExperimentRunner'
 import {
   DOT_COMPARISON_CONFIG,
   MENTAL_ROTATION_CONFIG,
+  MORPHEME_AWARENESS_CONFIG,
   NUMBER_SEQUENCE_CONFIG,
 } from './data/experimentConfigs';
 import { AGE_FILTER_TABS, INITIAL_ASSESSMENT_MODULES } from './data/frameworkCatalog';
@@ -30,7 +31,7 @@ import {
   WorkspaceView,
 } from './types';
 
-const MODULES_STORAGE_KEY = 'chuuhe_assessment_modules_v4';
+const MODULES_STORAGE_KEY = 'chuuhe_assessment_modules_v5';
 const RECORDS_STORAGE_KEY = 'chuuhe_session_records_v1';
 const AI_ANALYSES_STORAGE_KEY = 'chuuhe_ai_analyses_v1';
 const PROFILE_STORAGE_KEY = 'chuuhe_local_profile_v1';
@@ -62,7 +63,7 @@ export default function App() {
   const [selectedAgeBand, setSelectedAgeBand] = useState<AgeBandId>('all');
   const [selectedDomain, setSelectedDomain] = useState<string>('全部');
   const [activeExperiment, setActiveExperiment] = useState<
-    'dot-comparison' | 'mental-rotation' | 'number-sequence' | null
+    'dot-comparison' | 'mental-rotation' | 'number-sequence' | 'morpheme-awareness' | null
   >(null);
   const [activeShellModule, setActiveShellModule] = useState<AssessmentModule | null>(null);
   const [pendingAnalyzeSessionId, setPendingAnalyzeSessionId] = useState<string | null>(null);
@@ -92,6 +93,7 @@ export default function App() {
     try {
       const saved =
         localStorage.getItem(MODULES_STORAGE_KEY) ||
+        localStorage.getItem('chuuhe_assessment_modules_v4') ||
         localStorage.getItem('chuuhe_assessment_modules_v3') ||
         localStorage.getItem('chuuhe_assessment_modules_v2');
       if (saved) {
@@ -217,6 +219,10 @@ export default function App() {
       setActiveExperiment('number-sequence');
       return;
     }
+    if (mod.runnerType === 'morpheme-awareness' || mod.id === 'ysys-12777') {
+      setActiveExperiment('morpheme-awareness');
+      return;
+    }
     setActiveShellModule(mod);
   };
 
@@ -307,6 +313,7 @@ export default function App() {
     if (mod.runnerType === 'dot-comparison') return '2 + 50 题 · 2.5 min';
     if (mod.runnerType === 'mental-rotation') return '2 + 50 题 · 10 min';
     if (mod.runnerType === 'number-sequence') return '2 + 50 题 · 10 min';
+    if (mod.runnerType === 'morpheme-awareness') return '5 + 40 题 · 10 min';
     return `${mod.questions.length || mod.plannedItemCount} 题 · ${mod.estimatedMinutes} min`;
   };
 
@@ -386,6 +393,17 @@ export default function App() {
     );
   }
 
+  if (activeExperiment === 'morpheme-awareness') {
+    return (
+      <StimulusExperimentRunner
+        config={MORPHEME_AWARENESS_CONFIG}
+        onSaveRecord={handleSaveSession}
+        onAnalyzeNow={handleAnalyzeSessionFromAnywhere}
+        onExit={() => setActiveExperiment(null)}
+      />
+    );
+  }
+
   const totalFormalTrials = publishedModules.reduce((acc, mod) => {
     if (
       mod.runnerType === 'dot-comparison' ||
@@ -393,6 +411,9 @@ export default function App() {
       mod.runnerType === 'number-sequence'
     ) {
       return acc + 50;
+    }
+    if (mod.runnerType === 'morpheme-awareness') {
+      return acc + 40;
     }
     return acc + (mod.questions.length || 0);
   }, 0);
@@ -404,6 +425,7 @@ export default function App() {
         activePage={activePage}
         onNavigatePage={(page) => navigateToPage(page)}
         onExitDeveloper={() => setActiveView('frontstage')}
+        onOpenAdmin={handleOpenAdminTrigger}
         onOpenNewModule={() => {
           setDeveloperInitialTab('authoring');
           setOpenNewModuleForm(true);
@@ -496,8 +518,8 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {publishedModules.slice(0, 3).map(renderModuleCard)}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {publishedModules.slice(0, 4).map(renderModuleCard)}
                 </div>
               </section>
 
@@ -714,11 +736,9 @@ export default function App() {
           <button
             type="button"
             onClick={handleOpenAdminTrigger}
-            title="管理"
-            aria-label="管理入口"
-            className="w-7 h-7 flex items-center justify-center rounded-md text-[#8B968F] opacity-35 hover:opacity-100 hover:bg-[#ECEFE9] hover:text-[#2E5B45] transition-all duration-150 cursor-pointer"
+            className="text-xs font-medium text-[#5A665E] hover:text-[#2E5B45] transition-colors cursor-pointer"
           >
-            <Lock className="w-3.5 h-3.5" />
+            研发后台
           </button>
         </div>
       </footer>

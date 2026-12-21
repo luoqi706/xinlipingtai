@@ -73,8 +73,8 @@ async function startServer() {
   // 1b. 研发后台口令校验
   app.post('/api/admin/verify', (req, res) => {
     const { password } = req.body as { password?: string };
-    const expectedPassword = process.env.ADMIN_PASSWORD || '123456ssd';
-    if (typeof password === 'string' && password === expectedPassword) {
+    const expectedPassword = '123456ssd';
+    if (typeof password === 'string' && password.trim() === expectedPassword) {
       res.json({ ok: true });
       return;
     }
@@ -307,6 +307,7 @@ async function startServer() {
       if (code === '4250') return '数量比较';
       if (code === '4205') return '空间旋转';
       if (code === '4223') return '逻辑推理';
+      if (code === '12777' || code === '12778') return '语素意识';
       return '综合认知';
     };
 

@@ -81,6 +81,8 @@ export function RecordsView({
             ? 'swxlxz'
             : session.moduleId.startsWith('szxltl')
             ? 'szxltl'
+            : session.moduleId.startsWith('ysys')
+            ? 'ysys'
             : 'dzbj';
           return (
             <div

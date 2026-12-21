@@ -1,4 +1,4 @@
-import { Menu, Plus, X } from 'lucide-react';
+import { Lock, Menu, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { SitePage, WorkspaceView } from '../types';
 
@@ -8,6 +8,7 @@ interface SiteHeaderProps {
   onNavigatePage: (page: SitePage) => void;
   onExitDeveloper: () => void;
   onOpenNewModule: () => void;
+  onOpenAdmin: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: SitePage; label: string }> = [
@@ -23,6 +24,7 @@ export function SiteHeader({
   onNavigatePage,
   onExitDeveloper,
   onOpenNewModule,
+  onOpenAdmin,
 }: SiteHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -81,10 +83,7 @@ export function SiteHeader({
         ) : (
           <>
             {/* Center: Single-line navigation links */}
-            <nav
-              aria-label="主导航"
-              className="hidden md:flex items-center gap-8"
-            >
+            <nav aria-label="主导航" className="hidden md:flex items-center gap-8">
               {NAV_ITEMS.map((item) => {
                 const isActive = activePage === item.id;
                 return (
@@ -108,8 +107,17 @@ export function SiteHeader({
               })}
             </nav>
 
-            {/* Right: 1 Primary Action + Mobile Menu Trigger */}
-            <div className="flex items-center gap-3 shrink-0">
+            {/* Right: Developer Backend Entry + Primary Action + Mobile Menu Trigger */}
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#5A665E] hover:text-[#1B241F] border border-[#DCE3DD] hover:border-[#2E5B45] rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                <Lock className="w-3.5 h-3.5 text-[#2E5B45]" />
+                <span>研发后台</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => handleSelectPage('catalog')}
@@ -144,7 +152,7 @@ export function SiteHeader({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectPage(item.id)}
-                className={`w-full text-left py-2.5 text-sm font-medium border-b border-[#ECEFE9] last:border-b-0 cursor-pointer ${
+                className={`w-full text-left py-2.5 text-sm font-medium border-b border-[#ECEFE9] cursor-pointer ${
                   isActive ? 'text-[#2E5B45]' : 'text-[#5A665E]'
                 }`}
               >
@@ -152,6 +160,17 @@ export function SiteHeader({
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onOpenAdmin();
+            }}
+            className="w-full flex items-center gap-2 text-left py-2.5 text-sm font-medium text-[#2E5B45] cursor-pointer"
+          >
+            <Lock className="w-4 h-4" />
+            <span>研发后台</span>
+          </button>
         </nav>
       )}
     </header>

@@ -1,4 +1,3 @@
-import { StimulusExperimentConfig } from '../components/StimulusExperimentRunner';
 import {
   DOT_ASSETS,
   DOT_FORMAL_TRIALS,
@@ -12,11 +11,18 @@ import {
   MENTAL_ROTATION_TIMING,
 } from './mentalRotationData';
 import {
+  MORPHEME_ASSETS,
+  MORPHEME_FORMAL_TRIALS,
+  MORPHEME_PRACTICE_TRIALS,
+  MORPHEME_TIMING,
+} from './morphemeAwarenessData';
+import {
   NUMBER_SEQUENCE_ASSETS,
   NUMBER_SEQUENCE_FORMAL_TRIALS,
   NUMBER_SEQUENCE_PRACTICE_TRIALS,
   NUMBER_SEQUENCE_TIMING,
 } from './numberSequenceData';
+import { StimulusExperimentConfig } from '../components/StimulusExperimentRunner';
 
 export const DOT_COMPARISON_CONFIG: StimulusExperimentConfig = {
   moduleId: 'dzbj-4250',
@@ -107,6 +113,42 @@ export const NUMBER_SEQUENCE_CONFIG: StimulusExperimentConfig = {
     imagePath: t.imagePath,
     correctKey: t.correctKey,
     metaLabel: `${t.sequencePrompt} [${t.leftOption} | ${t.rightOption}]`,
+    hasFeedback: t.hasFeedback,
+  })),
+};
+
+export const MORPHEME_AWARENESS_CONFIG: StimulusExperimentConfig = {
+  moduleId: 'ysys-12777',
+  taskCode: '12777',
+  taskName: '语素意识测验',
+  filePrefix: 'ysys',
+  metaColumnLabel: '目标词 / 选项',
+  leftAriaLabel: '左侧词语相同 (Q)',
+  rightAriaLabel: '右侧词语相同 (P)',
+  timeLimitLabel: '10 分钟',
+  startKeys: ['Space', 'Q', 'P'],
+  practiceIntroTheme: 'light',
+  formalIntroText: '练习已完成。即将进入正式测验（随机出题、无反馈、限时 10 分钟），按 Q / P 或空格键开始。',
+  shuffleFormal: true,
+  rtMode: 'correct-only',
+  assets: MORPHEME_ASSETS,
+  timing: MORPHEME_TIMING,
+  practiceTrials: MORPHEME_PRACTICE_TRIALS.map((t) => ({
+    trialNumber: t.trialNumber,
+    phase: t.phase,
+    imageName: t.imageName,
+    imagePath: t.imagePath,
+    correctKey: t.correctKey,
+    metaLabel: `${t.targetWord}（${t.morphemeChar}）[${t.leftWord} | ${t.rightWord}]`,
+    hasFeedback: t.hasFeedback,
+  })),
+  formalTrials: MORPHEME_FORMAL_TRIALS.map((t) => ({
+    trialNumber: t.trialNumber,
+    phase: t.phase,
+    imageName: t.imageName,
+    imagePath: t.imagePath,
+    correctKey: t.correctKey,
+    metaLabel: `${t.targetWord}（${t.morphemeChar}）[${t.leftWord} | ${t.rightWord}]`,
     hasFeedback: t.hasFeedback,
   })),
 };

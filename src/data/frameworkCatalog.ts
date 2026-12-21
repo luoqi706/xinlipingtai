@@ -62,6 +62,24 @@ export const INITIAL_ASSESSMENT_MODULES: AssessmentModule[] = [
     thumbnailUrl: '/assets/aistudio/szxltl-p-1_db388bd6.png',
     updatedAt: '2026-12-21',
   },
+  {
+    id: 'ysys-12777',
+    code: '12777',
+    title: '语素意识测验',
+    ageBand: '3-6y',
+    ageLabel: '3–6 岁',
+    domain: '语素意识',
+    theoreticalBasis: '',
+    estimatedMinutes: 10,
+    plannedItemCount: 45,
+    summary: '',
+    questions: [],
+    publishedToParents: true,
+    isSystemSlot: true,
+    runnerType: 'morpheme-awareness',
+    thumbnailUrl: '/assets/aistudio/ysys-001_b6b2b6c4.png',
+    updatedAt: '2026-12-21',
+  },
 ];
 
 export const API_CONTRACT_SNIPPET = `export interface AssessmentSubmitPayload {

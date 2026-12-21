@@ -22,11 +22,16 @@ export interface StimulusExperimentConfig {
   leftAriaLabel: string;
   rightAriaLabel: string;
   timeLimitLabel: string;
+  startKeys?: Array<'Space' | 'Q' | 'P'>;
+  practiceIntroTheme?: 'dark' | 'light';
+  formalIntroText?: string;
+  shuffleFormal?: boolean;
+  rtMode?: 'all-valid' | 'correct-only';
   assets: {
     practiceIntro: string;
-    formalIntro: string;
-    feedbackRight: string;
-    feedbackWrong: string;
+    formalIntro?: string;
+    feedbackRight?: string;
+    feedbackWrong?: string;
   };
   timing: {
     blankIntervalMs: number;
@@ -36,6 +41,15 @@ export interface StimulusExperimentConfig {
   };
   practiceTrials: StimulusTrialConfig[];
   formalTrials: StimulusTrialConfig[];
+}
+
+function shuffleTrials(list: StimulusTrialConfig[]): StimulusTrialConfig[] {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
 }
 
 interface StimulusExperimentRunnerProps {
@@ -90,8 +104,12 @@ export function StimulusExperimentRunner({
   onAnalyzeNow,
   onExit,
 }: StimulusExperimentRunnerProps) {
-  const { assets, timing, practiceTrials, formalTrials } = config;
+  const { assets, timing, practiceTrials } = config;
+  const startKeys = useMemo(() => config.startKeys ?? ['Space'], [config.startKeys]);
 
+  const [activeFormalTrials, setActiveFormalTrials] = useState<StimulusTrialConfig[]>(() =>
+    config.shuffleFormal ? shuffleTrials(config.formalTrials) : config.formalTrials
+  );
   const [stage, setStage] = useState<RunnerStage>('practice_intro');
   const [trialIndex, setTrialIndex] = useState<number>(0);
   const [lastPracticeCorrect, setLastPracticeCorrect] = useState<boolean>(false);
@@ -128,22 +146,22 @@ export function StimulusExperimentRunner({
       assets.feedbackRight,
       assets.feedbackWrong,
       ...practiceTrials.map((t) => t.imagePath),
-      ...formalTrials.slice(0, 6).map((t) => t.imagePath),
-    ];
+      ...activeFormalTrials.slice(0, 6).map((t) => t.imagePath),
+    ].filter((u): u is string => Boolean(u));
     preloadUrls.forEach((src) => {
       const img = new Image();
       img.src = src;
     });
-  }, [assets, practiceTrials, formalTrials]);
+  }, [assets, practiceTrials, activeFormalTrials]);
 
   useEffect(() => {
     if (stage === 'formal_blank' || stage === 'formal_stim') {
-      formalTrials.slice(trialIndex, trialIndex + 5).forEach((t) => {
+      activeFormalTrials.slice(trialIndex, trialIndex + 5).forEach((t) => {
         const img = new Image();
         img.src = t.imagePath;
       });
     }
-  }, [stage, trialIndex, formalTrials]);
+  }, [stage, trialIndex, activeFormalTrials]);
 
   useEffect(() => {
     return () => clearTimers();
@@ -151,9 +169,9 @@ export function StimulusExperimentRunner({
 
   const currentTrial: StimulusTrialConfig | null = useMemo(() => {
     if (stage === 'practice_stim') return practiceTrials[trialIndex] ?? null;
-    if (stage === 'formal_stim') return formalTrials[trialIndex] ?? null;
+    if (stage === 'formal_stim') return activeFormalTrials[trialIndex] ?? null;
     return null;
-  }, [stage, trialIndex, practiceTrials, formalTrials]);
+  }, [stage, trialIndex, practiceTrials, activeFormalTrials]);
 
   const finishExperiment = useCallback(
     (timeoutTriggered: boolean) => {
@@ -194,7 +212,7 @@ export function StimulusExperimentRunner({
       if (stage !== 'practice_stim' && stage !== 'formal_stim') return;
 
       const trial =
-        stage === 'practice_stim' ? practiceTrials[trialIndex] : formalTrials[trialIndex];
+        stage === 'practice_stim' ? practiceTrials[trialIndex] : activeFormalTrials[trialIndex];
       if (!trial) return;
 
       answeredRef.current = true;
@@ -242,7 +260,7 @@ export function StimulusExperimentRunner({
           finishExperiment(true);
           return;
         }
-        if (trialIndex + 1 < formalTrials.length) {
+        if (trialIndex + 1 < activeFormalTrials.length) {
           setTrialIndex(trialIndex + 1);
           setStage('formal_blank');
           transitionTimerRef.current = window.setTimeout(() => {
@@ -258,7 +276,7 @@ export function StimulusExperimentRunner({
         }
       }
     },
-    [stage, trialIndex, practiceTrials, formalTrials, timing, clearTimers, finishExperiment]
+    [stage, trialIndex, practiceTrials, activeFormalTrials, timing, clearTimers, finishExperiment]
   );
 
   // Per-trial max response timer
@@ -308,6 +326,9 @@ export function StimulusExperimentRunner({
     formalDeadlineRef.current = null;
     savedSessionRef.current = false;
     savedSessionIdRef.current = null;
+    setActiveFormalTrials(
+      config.shuffleFormal ? shuffleTrials(config.formalTrials) : config.formalTrials
+    );
     setRecords([]);
     setTrialIndex(0);
     setRemainingFormalMs(timing.formalTimeLimitMs);
@@ -317,8 +338,16 @@ export function StimulusExperimentRunner({
     setStage('practice_intro');
   };
 
-  // Keyboard listener: Space to start, Q / P to answer, Escape to exit
+  // Keyboard listener: configured startKeys to start, Q / P to answer, Escape to exit
   useEffect(() => {
+    const isStartKey = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && startKeys.includes('Space')) return true;
+      const upper = e.key.toUpperCase();
+      if (upper === 'Q' && startKeys.includes('Q')) return true;
+      if (upper === 'P' && startKeys.includes('P')) return true;
+      return false;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
 
@@ -327,13 +356,13 @@ export function StimulusExperimentRunner({
         return;
       }
 
-      if (stage === 'practice_intro' && e.code === 'Space') {
+      if (stage === 'practice_intro' && isStartKey(e)) {
         e.preventDefault();
         startPractice();
         return;
       }
 
-      if (stage === 'formal_intro' && e.code === 'Space') {
+      if (stage === 'formal_intro' && isStartKey(e)) {
         e.preventDefault();
         startFormal();
         return;
@@ -350,7 +379,7 @@ export function StimulusExperimentRunner({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stage, startPractice, startFormal, recordResponse, onExit]);
+  }, [stage, startKeys, startPractice, startFormal, recordResponse, onExit]);
 
   const formalRecords = useMemo(() => records.filter((r) => r.phase === 'formal'), [records]);
   const formalCorrectCount = formalRecords.filter((r) => r.isCorrect).length;
@@ -359,11 +388,14 @@ export function StimulusExperimentRunner({
       ? Math.round((formalCorrectCount / formalRecords.length) * 1000) / 10
       : 0;
   const avgRtMs = useMemo(() => {
-    const valid = formalRecords.filter((r) => r.responseKey !== 'TIMEOUT');
-    if (valid.length === 0) return 0;
-    const sum = valid.reduce((acc, r) => acc + r.reactionTimeMs, 0);
-    return Math.round(sum / valid.length);
-  }, [formalRecords]);
+    const pool =
+      config.rtMode === 'correct-only'
+        ? formalRecords.filter((r) => r.isCorrect && r.responseKey !== 'TIMEOUT')
+        : formalRecords.filter((r) => r.responseKey !== 'TIMEOUT');
+    if (pool.length === 0) return 0;
+    const sum = pool.reduce((acc, r) => acc + r.reactionTimeMs, 0);
+    return Math.round(sum / pool.length);
+  }, [formalRecords, config.rtMode]);
 
   // Persist completed session record once
   useEffect(() => {
@@ -378,7 +410,7 @@ export function StimulusExperimentRunner({
       taskName: config.taskName,
       completedAt: new Date().toISOString(),
       completedFormalTrials: formalRecords.length,
-      totalFormalTrials: formalTrials.length,
+      totalFormalTrials: activeFormalTrials.length,
       correctCount: formalCorrectCount,
       accuracyPercent: formalAccuracy,
       meanReactionTimeMs: avgRtMs,
@@ -390,7 +422,7 @@ export function StimulusExperimentRunner({
     onSaveRecord,
     config,
     formalRecords.length,
-    formalTrials.length,
+    activeFormalTrials.length,
     formalCorrectCount,
     formalAccuracy,
     avgRtMs,
@@ -414,11 +446,12 @@ export function StimulusExperimentRunner({
       taskId: config.taskCode,
       taskName: config.taskName,
       completedTrials: formalRecords.length,
-      totalFormalTrials: formalTrials.length,
+      totalFormalTrials: activeFormalTrials.length,
       endedByTimeout,
       correctCount: formalCorrectCount,
       accuracyPercent: formalAccuracy,
       meanReactionTimeMs: avgRtMs,
+      rtMode: config.rtMode ?? 'all-valid',
       records,
     });
   };
@@ -467,7 +500,7 @@ export function StimulusExperimentRunner({
               <div>
                 <p className="text-xs text-[#5A665E]">正式完成</p>
                 <p className="font-mono text-2xl font-semibold tabular-nums mt-1">
-                  {formalRecords.length} / {formalTrials.length}
+                  {formalRecords.length} / {activeFormalTrials.length}
                 </p>
               </div>
               <div>
@@ -483,7 +516,9 @@ export function StimulusExperimentRunner({
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#5A665E]">平均反应时</p>
+                <p className="text-xs text-[#5A665E]">
+                  {config.rtMode === 'correct-only' ? '正确平均反应时' : '平均反应时'}
+                </p>
                 <p className="font-mono text-2xl font-semibold tabular-nums mt-1">
                   {avgRtMs} ms
                 </p>
@@ -599,9 +634,20 @@ export function StimulusExperimentRunner({
     );
   }
 
+  const useLightIntro = stage === 'practice_intro' && config.practiceIntroTheme === 'light';
+  const startHintLabel = `${startKeys.map((k) => k.toUpperCase()).join(' / ')} / CLICK`;
+
   return (
-    <div className="fixed inset-0 z-50 bg-black text-white select-none flex flex-col">
-      <div className="h-12 px-5 flex items-center justify-between text-xs text-white/55 font-mono tabular-nums">
+    <div
+      className={`fixed inset-0 z-50 select-none flex flex-col ${
+        useLightIntro ? 'bg-white text-[#1B241F]' : 'bg-black text-white'
+      }`}
+    >
+      <div
+        className={`h-12 px-5 flex items-center justify-between text-xs font-mono tabular-nums ${
+          useLightIntro ? 'text-[#5A665E]' : 'text-white/55'
+        }`}
+      >
         <div className="flex items-center gap-3">
           {stage.startsWith('practice') ? (
             <span className="font-sans">
@@ -610,7 +656,7 @@ export function StimulusExperimentRunner({
           ) : (
             <>
               <span className="font-sans">
-                正式 {Math.min(trialIndex + 1, formalTrials.length)} / {formalTrials.length}
+                正式 {Math.min(trialIndex + 1, activeFormalTrials.length)} / {activeFormalTrials.length}
               </span>
               {(stage === 'formal_blank' || stage === 'formal_stim') && (
                 <span>{formatClock(remainingFormalMs)}</span>
@@ -623,7 +669,11 @@ export function StimulusExperimentRunner({
           type="button"
           onClick={onExit}
           aria-label="退出测验"
-          className="inline-flex items-center gap-1 px-2.5 py-1 text-white/55 hover:text-white transition-colors cursor-pointer"
+          className={`inline-flex items-center gap-1 px-2.5 py-1 transition-colors cursor-pointer ${
+            useLightIntro
+              ? 'text-[#5A665E] hover:text-[#1B241F]'
+              : 'text-white/55 hover:text-white'
+          }`}
         >
           <X className="w-4 h-4" />
           <span className="font-sans">退出</span>
@@ -635,8 +685,8 @@ export function StimulusExperimentRunner({
           <button
             type="button"
             onClick={startPractice}
-            aria-label="按空格键或点击开始练习"
-            className="w-full h-full flex items-center justify-center cursor-pointer focus:outline-none"
+            aria-label="开始练习"
+            className="w-full h-full flex items-center justify-center cursor-pointer focus:outline-none p-4"
           >
             <img
               src={assets.practiceIntro}
@@ -650,14 +700,29 @@ export function StimulusExperimentRunner({
           <button
             type="button"
             onClick={startFormal}
-            aria-label="按空格键或点击开始正式测验"
-            className="w-full h-full flex items-center justify-center cursor-pointer focus:outline-none"
+            aria-label="开始正式测验"
+            className="w-full h-full flex items-center justify-center cursor-pointer focus:outline-none p-6"
           >
-            <img
-              src={assets.formalIntro}
-              alt="正式测验指导语"
-              className="max-w-full max-h-full object-contain"
-            />
+            {assets.formalIntro ? (
+              <img
+                src={assets.formalIntro}
+                alt="正式测验指导语"
+                className="max-w-full max-h-full object-contain"
+              />
+            ) : (
+              <div className="max-w-xl text-center space-y-6 px-6">
+                <p className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+                  正式测验
+                </p>
+                <p className="text-base sm:text-lg text-white/80 leading-relaxed">
+                  {config.formalIntroText ||
+                    `即将进入正式测验（无反馈，限时 ${config.timeLimitLabel}），按空格或点击开始。`}
+                </p>
+                <span className="inline-flex items-center justify-center px-6 py-2.5 text-sm font-medium bg-white text-black rounded-full">
+                  开始正式测验
+                </span>
+              </div>
+            )}
           </button>
         )}
 
@@ -692,17 +757,31 @@ export function StimulusExperimentRunner({
         )}
 
         {stage === 'practice_feedback' && (
-          <img
-            src={lastPracticeCorrect ? assets.feedbackRight : assets.feedbackWrong}
-            alt={lastPracticeCorrect ? '正确' : '错误'}
-            className="max-w-full max-h-full object-contain"
-          />
+          assets.feedbackRight && assets.feedbackWrong ? (
+            <img
+              src={lastPracticeCorrect ? assets.feedbackRight : assets.feedbackWrong}
+              alt={lastPracticeCorrect ? '正确' : '错误'}
+              className="max-w-full max-h-full object-contain"
+            />
+          ) : (
+            <span
+              className={`font-display text-5xl font-semibold tracking-wider ${
+                lastPracticeCorrect ? 'text-[#4ADE80]' : 'text-[#F87171]'
+              }`}
+            >
+              {lastPracticeCorrect ? '正确' : '错误'}
+            </span>
+          )
         )}
       </div>
 
-      <div className="h-10 px-5 flex items-center justify-center gap-8 text-[11px] text-white/35 font-mono">
+      <div
+        className={`h-10 px-5 flex items-center justify-center gap-8 text-[11px] font-mono ${
+          useLightIntro ? 'text-[#8B968F]' : 'text-white/35'
+        }`}
+      >
         {stage === 'practice_intro' || stage === 'formal_intro' ? (
-          <span>SPACE / CLICK</span>
+          <span>{startHintLabel}</span>
         ) : stage === 'practice_stim' || stage === 'formal_stim' ? (
           <>
             <span>Q</span>

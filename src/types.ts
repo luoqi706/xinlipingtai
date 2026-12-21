@@ -59,7 +59,7 @@ export interface AssessmentModule {
   /** 控制是否展示在用户端选择区 */
   publishedToParents: boolean;
   isSystemSlot?: boolean;
-  runnerType?: 'dot-comparison' | 'mental-rotation' | 'number-sequence' | 'custom';
+  runnerType?: 'dot-comparison' | 'mental-rotation' | 'number-sequence' | 'morpheme-awareness' | 'custom';
   thumbnailUrl?: string;
   updatedAt: string;
 }
