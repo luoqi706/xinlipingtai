@@ -25,9 +25,9 @@ const __dirname = path.dirname(__filename);
 // 注意：切勿把真实密钥写进 src/ 前端代码中，也不要提交到公开仓库。
 // =========================================================================
 const DEFAULT_PRIMARY_API = {
-  baseUrl: (process.env.PRIMARY_API_BASE_URL || '').trim(),
+  baseUrl: (process.env.PRIMARY_API_BASE_URL || 'https://ark.cn-beijing.volces.com/api/plan/v3').trim(),
   apiKey: (process.env.PRIMARY_API_KEY || '').trim(),
-  model: (process.env.PRIMARY_API_MODEL || 'gpt-4o-mini').trim(),
+  model: (process.env.PRIMARY_API_MODEL || 'Doubao-Seed-2.1-lite').trim(),
 };
 
 const DEFAULT_SECONDARY_API = {
