@@ -567,8 +567,8 @@ export default function App() {
                       <p className="font-mono text-[11px] tracking-[0.14em] text-[#2E5B45] uppercase">
                         CHUUHE LAB · 3–6Y
                       </p>
-                      <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight leading-[1.12] text-[#1B241F]">
-                        幼儿认知测评
+                      <h1 className="font-display text-3xl sm:text-4xl lg:text-[40px] font-semibold tracking-tight leading-[1.2] text-[#1B241F] text-balance">
+                        儿童学习困难认知能力AI测评系统
                       </h1>
                     </div>
 
