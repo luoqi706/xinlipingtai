@@ -15,27 +15,43 @@ import { DeveloperWorkbench } from './components/DeveloperWorkbench';
 import { RecordsView } from './components/RecordsView';
 import { SiteHeader } from './components/SiteHeader';
 import { StimulusExperimentRunner } from './components/StimulusExperimentRunner';
+import { VisualTrackingRunner } from './components/VisualTrackingRunner';
 import {
   DOT_COMPARISON_CONFIG,
   MENTAL_ROTATION_CONFIG,
   MORPHEME_AWARENESS_CONFIG,
   NUMBER_SEQUENCE_CONFIG,
+  SIMPLE_CALCULATION_CONFIG,
+  VISUAL_SEARCH_CONFIG,
+  WORD_DISCRIMINATION_CONFIG,
+  WORD_RHYME_CONFIG,
 } from './data/experimentConfigs';
 import { AGE_FILTER_TABS, INITIAL_ASSESSMENT_MODULES } from './data/frameworkCatalog';
 import {
   AgeBandId,
   AiAnalysisResult,
   AssessmentModule,
+  ChildProfile,
   SessionRecordSummary,
   SitePage,
   WorkspaceView,
 } from './types';
 
-const MODULES_STORAGE_KEY = 'chuuhe_assessment_modules_v5';
+const MODULES_STORAGE_KEY = 'chuuhe_assessment_modules_v7';
 const RECORDS_STORAGE_KEY = 'chuuhe_session_records_v1';
 const AI_ANALYSES_STORAGE_KEY = 'chuuhe_ai_analyses_v1';
 const PROFILE_STORAGE_KEY = 'chuuhe_local_profile_v1';
-const PROFILES_LIST_STORAGE_KEY = 'chuuhe_local_profiles_list_v1';
+const CHILD_PROFILE_STORAGE_KEY = 'chuuhe_child_profile_v1';
+
+const EMPTY_CHILD_PROFILE: ChildProfile = {
+  name: '',
+  ageYears: '',
+  ageMonths: '',
+  gender: '未填写',
+  grade: '',
+  notes: '',
+  updatedAt: '',
+};
 
 const VALID_PAGES: SitePage[] = ['home', 'catalog', 'dimensions', 'records'];
 
@@ -61,14 +77,22 @@ export default function App() {
   const [openNewModuleForm, setOpenNewModuleForm] = useState(false);
 
   const [selectedAgeBand, setSelectedAgeBand] = useState<AgeBandId>('all');
-  const [selectedDomain, setSelectedDomain] = useState<string>('全部');
   const [activeExperiment, setActiveExperiment] = useState<
-    'dot-comparison' | 'mental-rotation' | 'number-sequence' | 'morpheme-awareness' | null
+    | 'dot-comparison'
+    | 'mental-rotation'
+    | 'number-sequence'
+    | 'morpheme-awareness'
+    | 'word-rhyme'
+    | 'word-discrimination'
+    | 'visual-tracking'
+    | 'visual-search'
+    | 'simple-calculation'
+    | null
   >(null);
   const [activeShellModule, setActiveShellModule] = useState<AssessmentModule | null>(null);
   const [pendingAnalyzeSessionId, setPendingAnalyzeSessionId] = useState<string | null>(null);
 
-  const [profileId, setProfileId] = useState<string>(() => {
+  const [profileId] = useState<string>(() => {
     try {
       return localStorage.getItem(PROFILE_STORAGE_KEY) || '默认账号';
     } catch {
@@ -76,23 +100,27 @@ export default function App() {
     }
   });
 
-  const [availableProfiles, setAvailableProfiles] = useState<string[]>(() => {
+  const [childProfile, setChildProfile] = useState<ChildProfile>(() => {
     try {
-      const saved = localStorage.getItem(PROFILES_LIST_STORAGE_KEY);
+      const saved = localStorage.getItem(CHILD_PROFILE_STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved) as string[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        const parsed = JSON.parse(saved) as Partial<ChildProfile>;
+        if (parsed && typeof parsed === 'object') {
+          return { ...EMPTY_CHILD_PROFILE, ...parsed };
+        }
       }
     } catch {
-      // Fallback
+      // Fallback to empty
     }
-    return ['默认账号'];
+    return EMPTY_CHILD_PROFILE;
   });
 
   const [modules, setModules] = useState<AssessmentModule[]>(() => {
     try {
       const saved =
         localStorage.getItem(MODULES_STORAGE_KEY) ||
+        localStorage.getItem('chuuhe_assessment_modules_v6') ||
+        localStorage.getItem('chuuhe_assessment_modules_v5') ||
         localStorage.getItem('chuuhe_assessment_modules_v4') ||
         localStorage.getItem('chuuhe_assessment_modules_v3') ||
         localStorage.getItem('chuuhe_assessment_modules_v2');
@@ -160,12 +188,11 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(PROFILE_STORAGE_KEY, profileId);
-      localStorage.setItem(PROFILES_LIST_STORAGE_KEY, JSON.stringify(availableProfiles));
+      localStorage.setItem(CHILD_PROFILE_STORAGE_KEY, JSON.stringify(childProfile));
     } catch {
       // Ignore quota errors
     }
-  }, [profileId, availableProfiles]);
+  }, [childProfile]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -175,12 +202,9 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const navigateToPage = (page: SitePage, domainPreset?: string) => {
+  const navigateToPage = (page: SitePage) => {
     setActiveView('frontstage');
     setActivePage(page);
-    if (domainPreset !== undefined) {
-      setSelectedDomain(domainPreset);
-    }
     window.history.replaceState(null, '', `#${page}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -190,21 +214,11 @@ export default function App() {
     [modules]
   );
 
-  const availableDomains = useMemo(() => {
-    const set = new Set<string>(['全部']);
-    publishedModules.forEach((m) => {
-      if (m.domain) set.add(m.domain);
-    });
-    return Array.from(set);
-  }, [publishedModules]);
-
   const filteredModules = useMemo(() => {
     return publishedModules.filter((m) => {
-      const matchAge = selectedAgeBand === 'all' || m.ageBand === selectedAgeBand;
-      const matchDomain = selectedDomain === '全部' || m.domain === selectedDomain;
-      return matchAge && matchDomain;
+      return selectedAgeBand === 'all' || m.ageBand === selectedAgeBand;
     });
-  }, [publishedModules, selectedAgeBand, selectedDomain]);
+  }, [publishedModules, selectedAgeBand]);
 
   const handleOpenModule = (mod: AssessmentModule) => {
     if (mod.runnerType === 'dot-comparison' || mod.id === 'dzbj-4250') {
@@ -223,6 +237,26 @@ export default function App() {
       setActiveExperiment('morpheme-awareness');
       return;
     }
+    if (mod.runnerType === 'word-rhyme' || mod.id === 'cyyy-4251') {
+      setActiveExperiment('word-rhyme');
+      return;
+    }
+    if (mod.runnerType === 'word-discrimination' || mod.id === 'cybx-4212') {
+      setActiveExperiment('word-discrimination');
+      return;
+    }
+    if (mod.runnerType === 'visual-tracking' || mod.id === 'sjzz-4236') {
+      setActiveExperiment('visual-tracking');
+      return;
+    }
+    if (mod.runnerType === 'visual-search' || mod.id === 'sjss-2846') {
+      setActiveExperiment('visual-search');
+      return;
+    }
+    if (mod.runnerType === 'simple-calculation' || mod.id === 'jsjs-4218') {
+      setActiveExperiment('simple-calculation');
+      return;
+    }
     setActiveShellModule(mod);
   };
 
@@ -235,10 +269,8 @@ export default function App() {
     localStorage.removeItem(RECORDS_STORAGE_KEY);
   };
 
-  const handleChangeProfile = (nextProfile: string) => {
-    const cleaned = nextProfile.trim() || '默认账号';
-    setProfileId(cleaned);
-    setAvailableProfiles((prev) => (prev.includes(cleaned) ? prev : [...prev, cleaned]));
+  const handleSaveChildProfile = (next: ChildProfile) => {
+    setChildProfile(next);
   };
 
   const handleSaveAnalysis = (analysis: AiAnalysisResult) => {
@@ -314,6 +346,11 @@ export default function App() {
     if (mod.runnerType === 'mental-rotation') return '2 + 50 题 · 10 min';
     if (mod.runnerType === 'number-sequence') return '2 + 50 题 · 10 min';
     if (mod.runnerType === 'morpheme-awareness') return '5 + 40 题 · 10 min';
+    if (mod.runnerType === 'word-rhyme') return '2 + 80 题 · 8 min';
+    if (mod.runnerType === 'word-discrimination') return '2 + 70 题 · 5 min';
+    if (mod.runnerType === 'visual-tracking') return '2 + 20 题 · 5 min';
+    if (mod.runnerType === 'visual-search') return '5 + 60 题 · 5 min';
+    if (mod.runnerType === 'simple-calculation') return '5 + 30 题 · 5 min';
     return `${mod.questions.length || mod.plannedItemCount} 题 · ${mod.estimatedMinutes} min`;
   };
 
@@ -324,7 +361,11 @@ export default function App() {
       onClick={() => handleOpenModule(mod)}
       className="group text-left bg-white border border-[#E4E8E2] hover:border-[#2E5B45] rounded-2xl overflow-hidden transition-colors duration-150 flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E5B45]"
     >
-      <div className="aspect-16/10 w-full bg-black overflow-hidden relative flex items-center justify-center">
+      <div
+        className={`aspect-16/10 w-full overflow-hidden relative flex items-center justify-center ${
+          mod.runnerType === 'visual-tracking' ? 'bg-white border-b border-[#ECEFE9] p-3' : 'bg-black'
+        }`}
+      >
         {mod.thumbnailUrl ? (
           <img
             src={mod.thumbnailUrl}
@@ -343,7 +384,7 @@ export default function App() {
           <div className="flex items-center gap-2 text-[11px] text-[#66736B] font-mono tabular-nums">
             <span>{mod.code}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-sans">{mod.domain}</span>
+            <span className="font-sans">{mod.ageLabel}</span>
           </div>
           <h3 className="font-display text-lg font-semibold text-[#1B241F] truncate">
             {mod.title}
@@ -404,6 +445,60 @@ export default function App() {
     );
   }
 
+  if (activeExperiment === 'word-rhyme') {
+    return (
+      <StimulusExperimentRunner
+        config={WORD_RHYME_CONFIG}
+        onSaveRecord={handleSaveSession}
+        onAnalyzeNow={handleAnalyzeSessionFromAnywhere}
+        onExit={() => setActiveExperiment(null)}
+      />
+    );
+  }
+
+  if (activeExperiment === 'word-discrimination') {
+    return (
+      <StimulusExperimentRunner
+        config={WORD_DISCRIMINATION_CONFIG}
+        onSaveRecord={handleSaveSession}
+        onAnalyzeNow={handleAnalyzeSessionFromAnywhere}
+        onExit={() => setActiveExperiment(null)}
+      />
+    );
+  }
+
+  if (activeExperiment === 'visual-tracking') {
+    return (
+      <VisualTrackingRunner
+        onSaveRecord={handleSaveSession}
+        onAnalyzeNow={handleAnalyzeSessionFromAnywhere}
+        onExit={() => setActiveExperiment(null)}
+      />
+    );
+  }
+
+  if (activeExperiment === 'visual-search') {
+    return (
+      <StimulusExperimentRunner
+        config={VISUAL_SEARCH_CONFIG}
+        onSaveRecord={handleSaveSession}
+        onAnalyzeNow={handleAnalyzeSessionFromAnywhere}
+        onExit={() => setActiveExperiment(null)}
+      />
+    );
+  }
+
+  if (activeExperiment === 'simple-calculation') {
+    return (
+      <StimulusExperimentRunner
+        config={SIMPLE_CALCULATION_CONFIG}
+        onSaveRecord={handleSaveSession}
+        onAnalyzeNow={handleAnalyzeSessionFromAnywhere}
+        onExit={() => setActiveExperiment(null)}
+      />
+    );
+  }
+
   const totalFormalTrials = publishedModules.reduce((acc, mod) => {
     if (
       mod.runnerType === 'dot-comparison' ||
@@ -414,6 +509,21 @@ export default function App() {
     }
     if (mod.runnerType === 'morpheme-awareness') {
       return acc + 40;
+    }
+    if (mod.runnerType === 'word-rhyme') {
+      return acc + 80;
+    }
+    if (mod.runnerType === 'word-discrimination') {
+      return acc + 70;
+    }
+    if (mod.runnerType === 'visual-tracking') {
+      return acc + 20;
+    }
+    if (mod.runnerType === 'visual-search') {
+      return acc + 60;
+    }
+    if (mod.runnerType === 'simple-calculation') {
+      return acc + 30;
     }
     return acc + (mod.questions.length || 0);
   }, 0);
@@ -510,7 +620,7 @@ export default function App() {
                   </h2>
                   <button
                     type="button"
-                    onClick={() => navigateToPage('catalog', '全部')}
+                    onClick={() => navigateToPage('catalog')}
                     className="inline-flex items-center gap-1 text-xs font-medium text-[#2E5B45] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
                   >
                     <span>查看全部</span>
@@ -518,8 +628,8 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {publishedModules.slice(0, 4).map(renderModuleCard)}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {publishedModules.map(renderModuleCard)}
                 </div>
               </section>
 
@@ -598,33 +708,6 @@ export default function App() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  {/* Domain filter */}
-                  <div
-                    role="tablist"
-                    aria-label="维度筛选"
-                    className="inline-flex items-center gap-1 p-1 bg-[#ECEFE9] rounded-lg"
-                  >
-                    {availableDomains.map((domain) => {
-                      const isActive = selectedDomain === domain;
-                      return (
-                        <button
-                          key={domain}
-                          type="button"
-                          role="tab"
-                          aria-selected={isActive}
-                          onClick={() => setSelectedDomain(domain)}
-                          className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                            isActive
-                              ? 'bg-white text-[#1B241F] shadow-xs'
-                              : 'text-[#5A665E] hover:text-[#1B241F]'
-                          }`}
-                        >
-                          {domain}
-                        </button>
-                      );
-                    })}
-                  </div>
-
                   {/* Age filter */}
                   <div
                     role="tablist"
@@ -670,12 +753,12 @@ export default function App() {
           {activePage === 'dimensions' && (
             <CognitiveDimensionsView
               profileId={profileId}
-              availableProfiles={availableProfiles}
+              childProfile={childProfile}
               sessions={sessions}
               analyses={aiAnalyses}
               pendingAnalyzeSessionId={pendingAnalyzeSessionId}
               onConsumePendingAnalyze={() => setPendingAnalyzeSessionId(null)}
-              onChangeProfile={handleChangeProfile}
+              onSaveChildProfile={handleSaveChildProfile}
               onSaveAnalysis={handleSaveAnalysis}
               onDeleteAnalysis={handleDeleteAnalysis}
               onClearProfileAnalyses={handleClearProfileAnalyses}
@@ -697,7 +780,7 @@ export default function App() {
       )}
 
       {/* Quiet minimal footer with mirrored navigation and subtle hidden lock trigger */}
-      <footer className="mt-auto border-t border-[#E4E8E2] bg-[#F7F8F6]">
+      <footer className="mt-auto border-t border-[#E4E8E2] bg-[#F7F8F6] print:hidden">
         <div className="max-w-[1160px] mx-auto px-6 py-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-6">
             <span className="font-display text-xs font-semibold text-[#1B241F]">初禾心研</span>

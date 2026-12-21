@@ -1,0 +1,127 @@
+export interface WordRhymeTrial {
+  trialNumber: number;
+  phase: 'practice' | 'formal';
+  imageName: string;
+  imagePath: string;
+  wordPair: string;
+  correctKey: 'Q' | 'P';
+  hasFeedback: boolean;
+}
+
+export const WORD_RHYME_ASSETS = {
+  practiceIntro: '/assets/aistudio/cyyy-zdy_7f037877.png',
+  formalIntro: '/assets/aistudio/cyyy-zb_52af7d74.png',
+  feedbackRight: '/assets/aistudio/__-__98fc8858.png',
+  feedbackWrong: '/assets/aistudio/__-__e3a5b416.png',
+};
+
+export const WORD_RHYME_TIMING = {
+  blankIntervalMs: 1000,
+  feedbackDurationMs: 1000,
+  maxTrialResponseMs: 30000,
+  formalTimeLimitMs: 480000, // 8 分钟
+};
+
+export const WORD_RHYME_PRACTICE_TRIALS: WordRhymeTrial[] = [
+  {
+    trialNumber: 1,
+    phase: 'practice',
+    imageName: 'cyyy-p-01',
+    imagePath: '/assets/aistudio/cyyy-p-01_eadf94c5.png',
+    wordPair: '门 人',
+    correctKey: 'Q',
+    hasFeedback: true,
+  },
+  {
+    trialNumber: 2,
+    phase: 'practice',
+    imageName: 'cyyy-p-02',
+    imagePath: '/assets/aistudio/cyyy-p-02_ed2cfc31.png',
+    wordPair: '牛 白',
+    correctKey: 'P',
+    hasFeedback: true,
+  },
+];
+
+export const WORD_RHYME_FORMAL_TRIALS: WordRhymeTrial[] = [
+  { trialNumber: 1, phase: 'formal', imageName: 'cyyy-f-01', imagePath: '/assets/aistudio/cyyy-f-01_0f06e77b.png', wordPair: '风 东', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 2, phase: 'formal', imageName: 'cyyy-f-02', imagePath: '/assets/aistudio/cyyy-f-02_038e622e.png', wordPair: '爸 大', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 3, phase: 'formal', imageName: 'cyyy-f-03', imagePath: '/assets/aistudio/cyyy-f-03_a95baa00.png', wordPair: '到 跳', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 4, phase: 'formal', imageName: 'cyyy-f-04', imagePath: '/assets/aistudio/cyyy-f-04_bb87d0c5.png', wordPair: '木 不', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 5, phase: 'formal', imageName: 'cyyy-f-05', imagePath: '/assets/aistudio/cyyy-f-05_bc52b949.png', wordPair: '土 你', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 6, phase: 'formal', imageName: 'cyyy-f-06', imagePath: '/assets/aistudio/cyyy-f-06_ed67c0fb.png', wordPair: '合 门', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 7, phase: 'formal', imageName: 'cyyy-f-07', imagePath: '/assets/aistudio/cyyy-f-07_a7c825f2.png', wordPair: '下 各', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 8, phase: 'formal', imageName: 'cyyy-f-08', imagePath: '/assets/aistudio/cyyy-f-08_653e43cb.png', wordPair: '保 老', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 9, phase: 'formal', imageName: 'cyyy-f-09', imagePath: '/assets/aistudio/cyyy-f-09_2a0fc3ed.png', wordPair: '他 拉', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 10, phase: 'formal', imageName: 'cyyy-f-10', imagePath: '/assets/aistudio/cyyy-f-10_05c9c926.png', wordPair: '山 灰', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 11, phase: 'formal', imageName: 'cyyy-f-11', imagePath: '/assets/aistudio/cyyy-f-11_a2c56daf.png', wordPair: '坐 错', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 12, phase: 'formal', imageName: 'cyyy-f-12', imagePath: '/assets/aistudio/cyyy-f-12_516a3b16.png', wordPair: '米 美', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 13, phase: 'formal', imageName: 'cyyy-f-13', imagePath: '/assets/aistudio/cyyy-f-13_73160a51.png', wordPair: '花 西', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 14, phase: 'formal', imageName: 'cyyy-f-14', imagePath: '/assets/aistudio/cyyy-f-14_39f76d37.png', wordPair: '关 山', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 15, phase: 'formal', imageName: 'cyyy-f-15', imagePath: '/assets/aistudio/cyyy-f-15_1027f6b9.png', wordPair: '夕 沙', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 16, phase: 'formal', imageName: 'cyyy-f-16', imagePath: '/assets/aistudio/cyyy-f-16_840f5454.png', wordPair: '河 哥', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 17, phase: 'formal', imageName: 'cyyy-f-17', imagePath: '/assets/aistudio/cyyy-f-17_93b28590.png', wordPair: '台 来', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 18, phase: 'formal', imageName: 'cyyy-f-18', imagePath: '/assets/aistudio/cyyy-f-18_af905f37.png', wordPair: '门 发', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 19, phase: 'formal', imageName: 'cyyy-f-19', imagePath: '/assets/aistudio/cyyy-f-19_8e6459e8.png', wordPair: '路 要', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 20, phase: 'formal', imageName: 'cyyy-f-20', imagePath: '/assets/aistudio/cyyy-f-20_bfc9e252.png', wordPair: '夏 水', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 21, phase: 'formal', imageName: 'cyyy-f-21', imagePath: '/assets/aistudio/cyyy-f-21_a1cc6de7.png', wordPair: '老 好', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 22, phase: 'formal', imageName: 'cyyy-f-22', imagePath: '/assets/aistudio/cyyy-f-22_f5bcc1a8.png', wordPair: '石 草', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 23, phase: 'formal', imageName: 'cyyy-f-23', imagePath: '/assets/aistudio/cyyy-f-23_e0372805.png', wordPair: '车 米', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 24, phase: 'formal', imageName: 'cyyy-f-24', imagePath: '/assets/aistudio/cyyy-f-24_a01c1fc1.png', wordPair: '田 蓝', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 25, phase: 'formal', imageName: 'cyyy-f-25', imagePath: '/assets/aistudio/cyyy-f-25_b62a5e54.png', wordPair: '前 连', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 26, phase: 'formal', imageName: 'cyyy-f-26', imagePath: '/assets/aistudio/cyyy-f-26_8cfec426.png', wordPair: '能 更', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 27, phase: 'formal', imageName: 'cyyy-f-27', imagePath: '/assets/aistudio/cyyy-f-27_701d0b67.png', wordPair: '分 山', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 28, phase: 'formal', imageName: 'cyyy-f-28', imagePath: '/assets/aistudio/cyyy-f-28_3ab08e51.png', wordPair: '比 打', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 29, phase: 'formal', imageName: 'cyyy-f-29', imagePath: '/assets/aistudio/cyyy-f-29_2e361090.png', wordPair: '北 水', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 30, phase: 'formal', imageName: 'cyyy-f-30', imagePath: '/assets/aistudio/cyyy-f-30_ddda5fdd.png', wordPair: '田 年', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 31, phase: 'formal', imageName: 'cyyy-f-31', imagePath: '/assets/aistudio/cyyy-f-31_9eda743d.png', wordPair: '面 电', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 32, phase: 'formal', imageName: 'cyyy-f-32', imagePath: '/assets/aistudio/cyyy-f-32_9b6ae6ea.png', wordPair: '子 卡', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 33, phase: 'formal', imageName: 'cyyy-f-33', imagePath: '/assets/aistudio/cyyy-f-33_e969f370.png', wordPair: '因 今', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 34, phase: 'formal', imageName: 'cyyy-f-34', imagePath: '/assets/aistudio/cyyy-f-34_d152fb36.png', wordPair: '格 过', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 35, phase: 'formal', imageName: 'cyyy-f-35', imagePath: '/assets/aistudio/cyyy-f-35_048aafc1.png', wordPair: '光 霜', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 36, phase: 'formal', imageName: 'cyyy-f-36', imagePath: '/assets/aistudio/cyyy-f-36_f190d768.png', wordPair: '方 黄', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 37, phase: 'formal', imageName: 'cyyy-f-37', imagePath: '/assets/aistudio/cyyy-f-37_7fae729d.png', wordPair: '虚 水', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 38, phase: 'formal', imageName: 'cyyy-f-38', imagePath: '/assets/aistudio/cyyy-f-38_e5ae902b.png', wordPair: '古 百', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 39, phase: 'formal', imageName: 'cyyy-f-39', imagePath: '/assets/aistudio/cyyy-f-39_5244effd.png', wordPair: '猫 高', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 40, phase: 'formal', imageName: 'cyyy-f-40', imagePath: '/assets/aistudio/cyyy-f-40_3337d18a.png', wordPair: '可 有', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 41, phase: 'formal', imageName: 'cyyy-f-41', imagePath: '/assets/aistudio/cyyy-f-41_61966028.png', wordPair: '安 丹', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 42, phase: 'formal', imageName: 'cyyy-f-42', imagePath: '/assets/aistudio/cyyy-f-42_a869594f.png', wordPair: '宝 本', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 43, phase: 'formal', imageName: 'cyyy-f-43', imagePath: '/assets/aistudio/cyyy-f-43_ac90940e.png', wordPair: '华 叶', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 44, phase: 'formal', imageName: 'cyyy-f-44', imagePath: '/assets/aistudio/cyyy-f-44_dec0e403.png', wordPair: '心 林', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 45, phase: 'formal', imageName: 'cyyy-f-45', imagePath: '/assets/aistudio/cyyy-f-45_9b65de5a.png', wordPair: '车 吹', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 46, phase: 'formal', imageName: 'cyyy-f-46', imagePath: '/assets/aistudio/cyyy-f-46_742809ed.png', wordPair: '见 类', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 47, phase: 'formal', imageName: 'cyyy-f-47', imagePath: '/assets/aistudio/cyyy-f-47_64109ce5.png', wordPair: '林 民', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 48, phase: 'formal', imageName: 'cyyy-f-48', imagePath: '/assets/aistudio/cyyy-f-48_df8917a3.png', wordPair: '百 海', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 49, phase: 'formal', imageName: 'cyyy-f-49', imagePath: '/assets/aistudio/cyyy-f-49_3fc63fab.png', wordPair: '认 印', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 50, phase: 'formal', imageName: 'cyyy-f-50', imagePath: '/assets/aistudio/cyyy-f-50_905386e7.png', wordPair: '茶 下', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 51, phase: 'formal', imageName: 'cyyy-f-51', imagePath: '/assets/aistudio/cyyy-f-51_8d44664c.png', wordPair: '共 风', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 52, phase: 'formal', imageName: 'cyyy-f-52', imagePath: '/assets/aistudio/cyyy-f-52_3f0e30fb.png', wordPair: '桥 形', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 53, phase: 'formal', imageName: 'cyyy-f-53', imagePath: '/assets/aistudio/cyyy-f-53_eb8ad45f.png', wordPair: '王 房', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 54, phase: 'formal', imageName: 'cyyy-f-54', imagePath: '/assets/aistudio/cyyy-f-54_2dca4739.png', wordPair: '鸟 小', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 55, phase: 'formal', imageName: 'cyyy-f-55', imagePath: '/assets/aistudio/cyyy-f-55_5cc7925e.png', wordPair: '辉 推', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 56, phase: 'formal', imageName: 'cyyy-f-56', imagePath: '/assets/aistudio/cyyy-f-56_115b3b17.png', wordPair: '化 建', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 57, phase: 'formal', imageName: 'cyyy-f-57', imagePath: '/assets/aistudio/cyyy-f-57_e5c849fb.png', wordPair: '南 琴', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 58, phase: 'formal', imageName: 'cyyy-f-58', imagePath: '/assets/aistudio/cyyy-f-58_1861afa7.png', wordPair: '谋 楼', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 59, phase: 'formal', imageName: 'cyyy-f-59', imagePath: '/assets/aistudio/cyyy-f-59_e94b87ab.png', wordPair: '疼 停', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 60, phase: 'formal', imageName: 'cyyy-f-60', imagePath: '/assets/aistudio/cyyy-f-60_021d7cae.png', wordPair: '特 热', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 61, phase: 'formal', imageName: 'cyyy-f-61', imagePath: '/assets/aistudio/cyyy-f-61_9fd59372.png', wordPair: '印 信', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 62, phase: 'formal', imageName: 'cyyy-f-62', imagePath: '/assets/aistudio/cyyy-f-62_7c2b2ff0.png', wordPair: '山 桌', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 63, phase: 'formal', imageName: 'cyyy-f-63', imagePath: '/assets/aistudio/cyyy-f-63_4d028e9d.png', wordPair: '光 星', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 64, phase: 'formal', imageName: 'cyyy-f-64', imagePath: '/assets/aistudio/cyyy-f-64_8c491a76.png', wordPair: '如 牛', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 65, phase: 'formal', imageName: 'cyyy-f-65', imagePath: '/assets/aistudio/cyyy-f-65_2cc79c67.png', wordPair: '桥 条', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 66, phase: 'formal', imageName: 'cyyy-f-66', imagePath: '/assets/aistudio/cyyy-f-66_39783d85.png', wordPair: '用 龙', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 67, phase: 'formal', imageName: 'cyyy-f-67', imagePath: '/assets/aistudio/cyyy-f-67_0c07558a.png', wordPair: '连 乡', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 68, phase: 'formal', imageName: 'cyyy-f-68', imagePath: '/assets/aistudio/cyyy-f-68_dd589432.png', wordPair: '香 家', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 69, phase: 'formal', imageName: 'cyyy-f-69', imagePath: '/assets/aistudio/cyyy-f-69_1b309023.png', wordPair: '湖 书', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 70, phase: 'formal', imageName: 'cyyy-f-70', imagePath: '/assets/aistudio/cyyy-f-70_8714307a.png', wordPair: '流 求', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 71, phase: 'formal', imageName: 'cyyy-f-71', imagePath: '/assets/aistudio/cyyy-f-71_376e08e3.png', wordPair: '门 根', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 72, phase: 'formal', imageName: 'cyyy-f-72', imagePath: '/assets/aistudio/cyyy-f-72_7b8bc705.png', wordPair: '嘴 火', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 73, phase: 'formal', imageName: 'cyyy-f-73', imagePath: '/assets/aistudio/cyyy-f-73_3fc9ef55.png', wordPair: '开 该', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 74, phase: 'formal', imageName: 'cyyy-f-74', imagePath: '/assets/aistudio/cyyy-f-74_ea418b4a.png', wordPair: '均 件', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 75, phase: 'formal', imageName: 'cyyy-f-75', imagePath: '/assets/aistudio/cyyy-f-75_3be5b27f.png', wordPair: '全 响', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 76, phase: 'formal', imageName: 'cyyy-f-76', imagePath: '/assets/aistudio/cyyy-f-76_b97d9626.png', wordPair: '怕 花', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 77, phase: 'formal', imageName: 'cyyy-f-77', imagePath: '/assets/aistudio/cyyy-f-77_64b15300.png', wordPair: '厚 够', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 78, phase: 'formal', imageName: 'cyyy-f-78', imagePath: '/assets/aistudio/cyyy-f-78_d6069e77.png', wordPair: '拿 于', correctKey: 'P', hasFeedback: false },
+  { trialNumber: 79, phase: 'formal', imageName: 'cyyy-f-79', imagePath: '/assets/aistudio/cyyy-f-79_22e8e7ad.png', wordPair: '难 谈', correctKey: 'Q', hasFeedback: false },
+  { trialNumber: 80, phase: 'formal', imageName: 'cyyy-f-80', imagePath: '/assets/aistudio/cyyy-f-80_6f4ee621.png', wordPair: '包 春', correctKey: 'P', hasFeedback: false },
+];

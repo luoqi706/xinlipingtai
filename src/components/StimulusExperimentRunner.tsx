@@ -24,11 +24,12 @@ export interface StimulusExperimentConfig {
   timeLimitLabel: string;
   startKeys?: Array<'Space' | 'Q' | 'P'>;
   practiceIntroTheme?: 'dark' | 'light';
+  practiceIntroText?: string;
   formalIntroText?: string;
   shuffleFormal?: boolean;
   rtMode?: 'all-valid' | 'correct-only';
   assets: {
-    practiceIntro: string;
+    practiceIntro?: string;
     formalIntro?: string;
     feedbackRight?: string;
     feedbackWrong?: string;
@@ -686,13 +687,40 @@ export function StimulusExperimentRunner({
             type="button"
             onClick={startPractice}
             aria-label="开始练习"
-            className="w-full h-full flex items-center justify-center cursor-pointer focus:outline-none p-4"
+            className="w-full h-full flex items-center justify-center cursor-pointer focus:outline-none p-6"
           >
-            <img
-              src={assets.practiceIntro}
-              alt="练习阶段指导语"
-              className="max-w-full max-h-full object-contain"
-            />
+            {assets.practiceIntro ? (
+              <img
+                src={assets.practiceIntro}
+                alt="练习阶段指导语"
+                className="max-w-full max-h-full object-contain"
+              />
+            ) : (
+              <div className="max-w-xl text-center space-y-6 px-6">
+                <p
+                  className={`font-display text-2xl sm:text-3xl font-semibold tracking-tight ${
+                    useLightIntro ? 'text-[#1B241F]' : 'text-white'
+                  }`}
+                >
+                  {config.taskName}
+                </p>
+                <p
+                  className={`text-base sm:text-lg leading-relaxed ${
+                    useLightIntro ? 'text-[#4A564F]' : 'text-white/80'
+                  }`}
+                >
+                  {config.practiceIntroText ||
+                    `即将进入练习阶段（共 ${practiceTrials.length} 题，含反馈），请按按键或点击开始。`}
+                </p>
+                <span
+                  className={`inline-flex items-center justify-center px-6 py-2.5 text-sm font-medium rounded-full ${
+                    useLightIntro ? 'bg-[#2E5B45] text-white' : 'bg-white text-black'
+                  }`}
+                >
+                  开始练习
+                </span>
+              </div>
+            )}
           </button>
         )}
 

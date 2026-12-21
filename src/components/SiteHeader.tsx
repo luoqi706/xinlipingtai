@@ -34,7 +34,7 @@ export function SiteHeader({
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-[#F7F8F6]/92 backdrop-blur-md border-b border-[#E4E8E2]">
+    <header className="sticky top-0 z-30 bg-[#F7F8F6]/92 backdrop-blur-md border-b border-[#E4E8E2] print:hidden">
       <div className="max-w-[1160px] mx-auto px-6 h-16 flex items-center justify-between gap-6">
         {/* Left: Brand Wordmark */}
         <button

@@ -6,20 +6,27 @@ import {
   RefreshCw,
   Sparkles,
   Trash2,
-  User,
+  UserRound,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { generateAiAnalysis } from '../services/apiClient';
-import { AiAnalysisResult, SessionRecordSummary } from '../types';
+import { AiAnalysisResult, ChildProfile, SessionRecordSummary } from '../types';
+import { ChildProfileModal } from './ChildProfileModal';
+import {
+  markLocalTrialRedeemUsed,
+  PaymentGateModal,
+  RedeemAuthKind,
+} from './PaymentGateModal';
+import { VisualReportView } from './VisualReportView';
 
 interface CognitiveDimensionsViewProps {
   profileId: string;
-  availableProfiles: string[];
+  childProfile: ChildProfile;
   sessions: SessionRecordSummary[];
   analyses: AiAnalysisResult[];
   pendingAnalyzeSessionId: string | null;
   onConsumePendingAnalyze: () => void;
-  onChangeProfile: (profileId: string) => void;
+  onSaveChildProfile: (next: ChildProfile) => void;
   onSaveAnalysis: (analysis: AiAnalysisResult) => void;
   onDeleteAnalysis: (analysisId: string) => void;
   onClearProfileAnalyses: () => void;
@@ -42,12 +49,12 @@ function formatDate(iso: string) {
 
 export function CognitiveDimensionsView({
   profileId,
-  availableProfiles,
+  childProfile,
   sessions,
   analyses,
   pendingAnalyzeSessionId,
   onConsumePendingAnalyze,
-  onChangeProfile,
+  onSaveChildProfile,
   onSaveAnalysis,
   onDeleteAnalysis,
   onClearProfileAnalyses,
@@ -57,8 +64,12 @@ export function CognitiveDimensionsView({
   const [analyzingKey, setAnalyzingKey] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [newProfileName, setNewProfileName] = useState('');
+  const [childModalOpen, setChildModalOpen] = useState(false);
+  const [pendingGateRequest, setPendingGateRequest] = useState<{
+    scope: 'session' | 'overall';
+    targetSession?: SessionRecordSummary;
+    reportTitle: string;
+  } | null>(null);
   const autoTriggeredRef = useRef<string | null>(null);
 
   const profileAnalyses = useMemo(
@@ -90,7 +101,11 @@ export function CognitiveDimensionsView({
   );
 
   const runAnalysis = useCallback(
-    async (scope: 'session' | 'overall', targetSession?: SessionRecordSummary) => {
+    async (
+      scope: 'session' | 'overall',
+      targetSession?: SessionRecordSummary,
+      authKind?: RedeemAuthKind
+    ) => {
       const targetSessions = scope === 'overall' ? sessions : targetSession ? [targetSession] : [];
       if (targetSessions.length === 0) {
         setErrorMsg('暂无可分析的测验记录，请先完成至少一次测评。');
@@ -104,8 +119,12 @@ export function CognitiveDimensionsView({
         const result = await generateAiAnalysis({
           scope,
           profileId,
+          childProfile,
           sessions: targetSessions,
         });
+        if (authKind === 'local-trial') {
+          markLocalTrialRedeemUsed();
+        }
         onSaveAnalysis(result);
         if (scope === 'session') {
           setExpandedId(result.id);
@@ -116,7 +135,27 @@ export function CognitiveDimensionsView({
         setAnalyzingKey(null);
       }
     },
-    [sessions, profileId, onSaveAnalysis]
+    [sessions, profileId, childProfile, onSaveAnalysis]
+  );
+
+  const requestGenerateReport = useCallback(
+    (scope: 'session' | 'overall', targetSession?: SessionRecordSummary) => {
+      const targetSessions = scope === 'overall' ? sessions : targetSession ? [targetSession] : [];
+      if (targetSessions.length === 0) {
+        setErrorMsg('暂无可分析的测验记录，请先完成至少一次测评。');
+        return;
+      }
+      setErrorMsg(null);
+      setPendingGateRequest({
+        scope,
+        targetSession,
+        reportTitle:
+          scope === 'overall'
+            ? `综合评估报告（共 ${sessions.length} 次记录）`
+            : `${targetSession!.taskName}（${targetSession!.taskCode}）`,
+      });
+    },
+    [sessions]
   );
 
   useEffect(() => {
@@ -129,93 +168,60 @@ export function CognitiveDimensionsView({
     const match = sessions.find((s) => s.id === pendingAnalyzeSessionId);
     onConsumePendingAnalyze();
     if (match) {
-      void runAnalysis('session', match);
+      requestGenerateReport('session', match);
     }
-  }, [pendingAnalyzeSessionId, sessions, onConsumePendingAnalyze, runAnalysis]);
-
-  const handleAddProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = newProfileName.trim().slice(0, 24);
-    if (!cleaned) return;
-    onChangeProfile(cleaned);
-    setNewProfileName('');
-    setProfileMenuOpen(false);
-  };
+  }, [pendingAnalyzeSessionId, sessions, onConsumePendingAnalyze, requestGenerateReport]);
 
   const hasAnyAnalysis = Boolean(overallAnalysis || sessionAnalyses.length > 0);
   const isBusy = analyzingKey !== null;
 
+  const isProfileIncomplete =
+    !childProfile.ageYears || childProfile.gender === '未填写' || !childProfile.grade;
+
+  const childButtonLabel = (() => {
+    const parts: string[] = [];
+    if (childProfile.name) parts.push(childProfile.name);
+    if (childProfile.ageYears) parts.push(`${childProfile.ageYears}岁`);
+    if (parts.length > 0) return `儿童信息 · ${parts.join(' ')}`;
+    return '儿童信息';
+  })();
+
   return (
     <section className="max-w-[1160px] mx-auto px-6 py-12 md:py-16 space-y-10">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-6 border-b border-[#E4E8E2]">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-6 border-b border-[#E4E8E2] print:hidden">
         <div className="space-y-1">
           <h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-[#1B241F]">
             认知维度
           </h1>
           <p className="text-xs text-[#66736B] font-mono tabular-nums">
-            AI 分析结果 · 本地浏览器存储 · {sessionAnalyses.length} 次单次
-            {overallAnalysis ? ' · 已生成综合' : ''}
+            AI 五模块可视化评估报告 · {sessionAnalyses.length} 次单次
+            {overallAnalysis ? ' · 已生成综合报告' : ''}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Local Profile Switcher */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setProfileMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1B241F] bg-white border border-[#DCE3DD] hover:border-[#2E5B45] rounded-lg transition-colors cursor-pointer"
-            >
-              <User className="w-3.5 h-3.5 text-[#5A665E]" />
-              <span>{profileId}</span>
-            </button>
-
-            {profileMenuOpen && (
-              <div className="absolute right-0 mt-2 w-60 bg-white border border-[#E4E8E2] rounded-xl shadow-lg p-3 z-20 space-y-2.5">
-                <p className="text-[11px] text-[#66736B]">切换本地账号（数据保存在浏览器）</p>
-                <div className="space-y-1 max-h-36 overflow-y-auto">
-                  {availableProfiles.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      onClick={() => {
-                        onChangeProfile(name);
-                        setProfileMenuOpen(false);
-                      }}
-                      className={`w-full text-left px-2.5 py-1.5 text-xs rounded-md transition-colors cursor-pointer ${
-                        name === profileId
-                          ? 'bg-[#2E5B45]/10 text-[#2E5B45] font-medium'
-                          : 'text-[#1B241F] hover:bg-[#F2F5F1]'
-                      }`}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-                <form onSubmit={handleAddProfile} className="flex gap-1.5 pt-2 border-t border-[#ECEFE9]">
-                  <input
-                    value={newProfileName}
-                    onChange={(e) => setNewProfileName(e.target.value)}
-                    placeholder="新建账号名称"
-                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-[#F7F8F6] border border-[#DCE3DD] rounded-md focus:outline-none focus:border-[#2E5B45]"
-                  />
-                  <button
-                    type="submit"
-                    className="px-2.5 py-1.5 text-xs font-medium text-white bg-[#2E5B45] hover:bg-[#234735] rounded-md cursor-pointer shrink-0"
-                  >
-                    切换
-                  </button>
-                </form>
-              </div>
+          {/* Child Profile Button (replaces old default account button) */}
+          <button
+            type="button"
+            onClick={() => setChildModalOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-[#1B241F] bg-white border border-[#DCE3DD] hover:border-[#2E5B45] rounded-lg transition-colors cursor-pointer"
+          >
+            <UserRound className="w-3.5 h-3.5 text-[#2E5B45]" />
+            <span>{childButtonLabel}</span>
+            {isProfileIncomplete && (
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-[#C98A42]"
+                title="点击完善年龄、性别与年级信息"
+              />
             )}
-          </div>
+          </button>
 
           {sessions.length > 0 && (
             <button
               type="button"
               disabled={isBusy}
-              onClick={() => void runAnalysis('overall')}
+              onClick={() => requestGenerateReport('overall')}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#2E5B45] hover:bg-[#234735] rounded-lg transition-colors cursor-pointer disabled:opacity-60"
             >
               {analyzingKey === 'overall' ? (
@@ -227,10 +233,10 @@ export function CognitiveDimensionsView({
               )}
               <span>
                 {analyzingKey === 'overall'
-                  ? '分析中...'
+                  ? '生成报告中...'
                   : overallAnalysis
-                  ? '更新综合分析'
-                  : '生成综合分析'}
+                  ? '更新综合报告'
+                  : '生成综合报告'}
               </span>
             </button>
           )}
@@ -242,11 +248,27 @@ export function CognitiveDimensionsView({
               className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-[#66736B] hover:text-[#B43C3C] hover:bg-[#FDF5F5] rounded-lg transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>清空分析</span>
+              <span>清空报告</span>
             </button>
           )}
         </div>
       </div>
+
+      {/* Gentle prompt to fill child info when incomplete */}
+      {isProfileIncomplete && (
+        <div className="px-4 py-3 bg-[#FBF6EE] border border-[#EEDBC3] rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs text-[#7D5324] print:hidden">
+          <span>
+            尚未完善儿童基础信息（年龄 / 性别 / 年级），填写后生成 AI 报告会自动打包发送以提供更贴合的阶段建议。
+          </span>
+          <button
+            type="button"
+            onClick={() => setChildModalOpen(true)}
+            className="font-semibold text-[#6F4314] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+          >
+            立即填写 →
+          </button>
+        </div>
+      )}
 
       {/* Error Notice */}
       {errorMsg && (
@@ -265,12 +287,12 @@ export function CognitiveDimensionsView({
               </div>
               <div className="space-y-2">
                 <h2 className="font-display text-xl md:text-2xl font-semibold text-[#1B241F]">
-                  暂时没有 AI 分析结果
+                  暂时没有 AI 评估报告
                 </h2>
                 <p className="text-xs text-[#66736B] leading-relaxed">
                   {sessions.length > 0
-                    ? `当前账号“${profileId}”已有 ${sessions.length} 次本地测验记录，点击下方按钮即可生成综合分析或单次分析。`
-                    : `当前账号“${profileId}”还没有测验记录。完成任意测评后，即可在此生成并保存每次测验分析与综合分析。`}
+                    ? `本地已有 ${sessions.length} 次测验记录。点击「儿童信息」完善档案后，即可一键生成五模块可视化报告。`
+                    : '完成任意测评后，即可在此生成包含数据总览、雷达图、深度解读与家庭训练方案的可视化报告。'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
@@ -279,7 +301,7 @@ export function CognitiveDimensionsView({
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => void runAnalysis('overall')}
+                      onClick={() => requestGenerateReport('overall')}
                       className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-medium text-white bg-[#2E5B45] hover:bg-[#234735] rounded-full transition-colors cursor-pointer disabled:opacity-60"
                     >
                       {analyzingKey === 'overall' ? (
@@ -287,7 +309,7 @@ export function CognitiveDimensionsView({
                       ) : (
                         <Sparkles className="w-3.5 h-3.5" />
                       )}
-                      <span>{analyzingKey === 'overall' ? '正在分析...' : '开始 AI 综合分析'}</span>
+                      <span>{analyzingKey === 'overall' ? '正在生成...' : '生成综合报告'}</span>
                     </button>
                     <button
                       type="button"
@@ -315,7 +337,7 @@ export function CognitiveDimensionsView({
           {sessions.length > 0 && (
             <div className="space-y-4">
               <h3 className="font-display text-base font-semibold text-[#1B241F]">
-                可发起分析的测验记录（{sessions.length}）
+                可生成单次报告的测验记录（{sessions.length}）
               </h3>
               <div className="bg-white border border-[#E4E8E2] rounded-2xl divide-y divide-[#ECEFE9]">
                 {sessions.map((s) => (
@@ -338,7 +360,7 @@ export function CognitiveDimensionsView({
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => void runAnalysis('session', s)}
+                        onClick={() => requestGenerateReport('session', s)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#2E5B45] bg-[#F2F5F1] hover:bg-[#E4E8E2] rounded-lg transition-colors cursor-pointer disabled:opacity-60"
                       >
                         {analyzingKey === s.id ? (
@@ -346,7 +368,7 @@ export function CognitiveDimensionsView({
                         ) : (
                           <Sparkles className="w-3.5 h-3.5" />
                         )}
-                        <span>{analyzingKey === s.id ? '分析中' : 'AI 分析'}</span>
+                        <span>{analyzingKey === s.id ? '生成中' : '生成报告'}</span>
                       </button>
                     </div>
                   </div>
@@ -357,148 +379,69 @@ export function CognitiveDimensionsView({
         </div>
       ) : (
         /* POPULATED STATE */
-        <div className="space-y-10">
-          {/* 1. Overall Analysis Card */}
+        <div className="space-y-12">
+          {/* 1. Overall Visual Report */}
           <div className="space-y-4">
-            <h2 className="font-display text-lg font-semibold text-[#1B241F]">综合分析</h2>
+            <h2 className="font-display text-lg font-semibold text-[#1B241F] print:hidden">
+              综合评估报告
+            </h2>
             {overallAnalysis ? (
-              <div className="bg-white border border-[#E4E8E2] rounded-2xl p-6 md:p-8 space-y-6">
-                <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 pb-6 border-b border-[#ECEFE9]">
-                  <div className="space-y-2 max-w-2xl">
-                    <div className="flex items-center gap-2 text-xs text-[#66736B] font-mono tabular-nums">
-                      <span>{overallAnalysis.profileId}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>基于 {overallAnalysis.sessionCount} 次测验</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{formatDate(overallAnalysis.createdAt)}</span>
-                    </div>
-                    <h3 className="font-display text-xl font-semibold text-[#1B241F]">
-                      {overallAnalysis.headline}
-                    </h3>
-                    <p className="text-sm text-[#4F5B53] leading-relaxed">
-                      {overallAnalysis.summary}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-6 shrink-0 font-mono tabular-nums">
-                    <div>
-                      <p className="font-sans text-[11px] text-[#66736B]">综合指数</p>
-                      <p className="text-2xl font-semibold text-[#2E5B45] mt-0.5">
-                        {overallAnalysis.overallScore}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="font-sans text-[11px] text-[#66736B]">总正确率</p>
-                      <p className="text-2xl font-semibold text-[#1B241F] mt-0.5">
-                        {overallAnalysis.accuracyPercent}%
-                      </p>
-                    </div>
-                    <div>
-                      <p className="font-sans text-[11px] text-[#66736B]">平均 RT</p>
-                      <p className="text-2xl font-semibold text-[#1B241F] mt-0.5">
-                        {overallAnalysis.meanReactionTimeMs}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {overallAnalysis.dimensionMetrics.length > 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                    {overallAnalysis.dimensionMetrics.map((m) => (
-                      <div
-                        key={m.dimension}
-                        className="p-4 bg-[#F7F8F6] rounded-xl space-y-2.5"
-                      >
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-[#1B241F]">{m.dimension}</span>
-                          <span className="font-mono tabular-nums text-[#2E5B45] font-semibold">
-                            {m.score} · {m.level}
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full bg-[#E4E8E2] rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-[#2E5B45] rounded-full transition-all"
-                            style={{ width: `${Math.min(100, Math.max(0, m.score))}%` }}
-                          />
-                        </div>
-                        <p className="text-xs text-[#5A665E] leading-relaxed">{m.note}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold text-[#1B241F]">优势观察</p>
-                    <ul className="space-y-1.5 text-xs text-[#4F5B53] leading-relaxed">
-                      {overallAnalysis.strengths.map((item, idx) => (
-                        <li key={idx} className="flex gap-2">
-                          <span className="text-[#2E5B45] font-mono">0{idx + 1}</span>
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold text-[#1B241F]">后续建议</p>
-                    <ul className="space-y-1.5 text-xs text-[#4F5B53] leading-relaxed">
-                      {overallAnalysis.suggestions.map((item, idx) => (
-                        <li key={idx} className="flex gap-2">
-                          <span className="text-[#7A877F] font-mono">0{idx + 1}</span>
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
+              <VisualReportView analysis={overallAnalysis} />
             ) : (
-              <div className="p-6 bg-white border border-dashed border-[#D4DCD6] rounded-2xl flex flex-wrap items-center justify-between gap-4">
+              <div className="p-6 bg-white border border-dashed border-[#D4DCD6] rounded-2xl flex flex-wrap items-center justify-between gap-4 print:hidden">
                 <p className="text-xs text-[#5A665E]">
-                  尚未生成全部测验的综合汇总分析。
+                  尚未生成全部测验的综合汇总报告。
                 </p>
                 {sessions.length > 0 && (
                   <button
                     type="button"
                     disabled={isBusy}
-                    onClick={() => void runAnalysis('overall')}
+                    onClick={() => requestGenerateReport('overall')}
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#2E5B45] hover:bg-[#234735] rounded-lg transition-colors cursor-pointer disabled:opacity-60"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>生成综合分析</span>
+                    <span>生成综合报告</span>
                   </button>
                 )}
               </div>
             )}
           </div>
 
-          {/* 2. Per-Session Analyses */}
-          <div className="space-y-4">
+          {/* 2. Per-Session Visual Reports */}
+          <div className="space-y-4 print:hidden">
             <h2 className="font-display text-lg font-semibold text-[#1B241F]">
-              单次测验分析（{sessionAnalyses.length}）
+              单次测评报告（{sessionAnalyses.length}）
             </h2>
 
             {sessionAnalyses.length === 0 ? (
-              <p className="text-xs text-[#66736B]">暂无单次测验分析记录。</p>
+              <p className="text-xs text-[#66736B]">暂无单次测评报告记录。</p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {sessionAnalyses.map((item) => {
                   const isExpanded = expandedId === item.id;
                   const sourceSession = sessions.find((s) => s.id === item.sessionId);
                   return (
                     <div
                       key={item.id}
-                      className="bg-white border border-[#E4E8E2] rounded-2xl overflow-hidden"
+                      className="bg-white border border-[#E4E8E2] rounded-3xl overflow-hidden"
                     >
                       <div className="p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div className="space-y-1">
-                          <div className="flex items-center gap-2 text-xs text-[#66736B] font-mono tabular-nums">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#66736B] font-mono tabular-nums">
                             <span>{item.taskCode || '--'}</span>
                             <span aria-hidden="true">·</span>
                             <span>{formatDate(item.createdAt)}</span>
+                            {item.report?.radar.profileTypeTag && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-sans text-[#2E5B45] font-medium">
+                                  {item.report.radar.profileTypeTag}
+                                </span>
+                              </>
+                            )}
                           </div>
                           <h3 className="font-display text-base font-semibold text-[#1B241F]">
-                            {item.taskName || '测验分析'} — {item.headline}
+                            {item.taskName || '测验报告'} — {item.headline}
                           </h3>
                         </div>
 
@@ -516,9 +459,9 @@ export function CognitiveDimensionsView({
                               <button
                                 type="button"
                                 disabled={isBusy}
-                                onClick={() => void runAnalysis('session', sourceSession)}
-                                title="重新分析"
-                                aria-label="重新分析"
+                                onClick={() => requestGenerateReport('session', sourceSession)}
+                                title="重新生成报告"
+                                aria-label="重新生成报告"
                                 className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[#5A665E] hover:bg-[#F2F5F1] hover:text-[#2E5B45] cursor-pointer disabled:opacity-50"
                               >
                                 <RefreshCw className="w-3.5 h-3.5" />
@@ -527,8 +470,8 @@ export function CognitiveDimensionsView({
                             <button
                               type="button"
                               onClick={() => onDeleteAnalysis(item.id)}
-                              title="删除该分析"
-                              aria-label="删除该分析"
+                              title="删除该报告"
+                              aria-label="删除该报告"
                               className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[#5A665E] hover:bg-[#FDF5F5] hover:text-[#B43C3C] cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -536,13 +479,14 @@ export function CognitiveDimensionsView({
                             <button
                               type="button"
                               onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                              aria-label={isExpanded ? '收起详情' : '展开详情'}
-                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[#5A665E] hover:bg-[#F2F5F1] hover:text-[#1B241F] cursor-pointer"
+                              aria-label={isExpanded ? '收起报告' : '展开报告'}
+                              className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg text-xs font-medium text-[#2E5B45] bg-[#F2F5F1] hover:bg-[#E4E8E2] cursor-pointer transition-colors"
                             >
+                              <span>{isExpanded ? '收起' : '查看报告'}</span>
                               {isExpanded ? (
-                                <ChevronUp className="w-4 h-4" />
+                                <ChevronUp className="w-3.5 h-3.5" />
                               ) : (
-                                <ChevronDown className="w-4 h-4" />
+                                <ChevronDown className="w-3.5 h-3.5" />
                               )}
                             </button>
                           </div>
@@ -550,46 +494,8 @@ export function CognitiveDimensionsView({
                       </div>
 
                       {isExpanded && (
-                        <div className="px-5 md:px-6 pb-6 pt-4 border-t border-[#ECEFE9] space-y-5">
-                          <p className="text-sm text-[#4F5B53] leading-relaxed">{item.summary}</p>
-
-                          {item.dimensionMetrics.length > 0 && (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                              {item.dimensionMetrics.map((m) => (
-                                <div
-                                  key={m.dimension}
-                                  className="p-3.5 bg-[#F7F8F6] rounded-xl space-y-1.5"
-                                >
-                                  <div className="flex items-center justify-between text-xs">
-                                    <span className="font-medium text-[#1B241F]">{m.dimension}</span>
-                                    <span className="font-mono tabular-nums text-[#2E5B45] font-semibold">
-                                      {m.score} · {m.level}
-                                    </span>
-                                  </div>
-                                  <p className="text-xs text-[#5A665E]">{m.note}</p>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs text-[#4F5B53]">
-                            <div className="space-y-1.5">
-                              <p className="font-semibold text-[#1B241F]">优势观察</p>
-                              <ul className="space-y-1">
-                                {item.strengths.map((s, idx) => (
-                                  <li key={idx}>· {s}</li>
-                                ))}
-                              </ul>
-                            </div>
-                            <div className="space-y-1.5">
-                              <p className="font-semibold text-[#1B241F]">后续建议</p>
-                              <ul className="space-y-1">
-                                {item.suggestions.map((s, idx) => (
-                                  <li key={idx}>· {s}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          </div>
+                        <div className="p-5 md:p-7 border-t border-[#ECEFE9] bg-[#FAFBF9]">
+                          <VisualReportView analysis={item} compact />
                         </div>
                       )}
                     </div>
@@ -601,9 +507,9 @@ export function CognitiveDimensionsView({
 
           {/* 3. Pending Unanalyzed Sessions */}
           {unanalyzedSessions.length > 0 && (
-            <div className="space-y-4">
+            <div className="space-y-4 print:hidden">
               <h2 className="font-display text-base font-semibold text-[#5A665E]">
-                待分析记录（{unanalyzedSessions.length}）
+                待生成报告记录（{unanalyzedSessions.length}）
               </h2>
               <div className="bg-white border border-[#E4E8E2] rounded-2xl divide-y divide-[#ECEFE9]">
                 {unanalyzedSessions.map((s) => (
@@ -621,7 +527,7 @@ export function CognitiveDimensionsView({
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => void runAnalysis('session', s)}
+                      onClick={() => requestGenerateReport('session', s)}
                       className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#2E5B45] bg-[#F2F5F1] hover:bg-[#E4E8E2] rounded-lg transition-colors cursor-pointer disabled:opacity-60"
                     >
                       {analyzingKey === s.id ? (
@@ -629,7 +535,7 @@ export function CognitiveDimensionsView({
                       ) : (
                         <Sparkles className="w-3.5 h-3.5" />
                       )}
-                      <span>{analyzingKey === s.id ? '分析中' : 'AI 分析'}</span>
+                      <span>{analyzingKey === s.id ? '生成中' : '生成报告'}</span>
                     </button>
                   </div>
                 ))}
@@ -638,6 +544,26 @@ export function CognitiveDimensionsView({
           )}
         </div>
       )}
+
+      <ChildProfileModal
+        open={childModalOpen}
+        profile={childProfile}
+        onSave={onSaveChildProfile}
+        onClose={() => setChildModalOpen(false)}
+      />
+
+      <PaymentGateModal
+        open={Boolean(pendingGateRequest)}
+        reportTitle={pendingGateRequest?.reportTitle || ''}
+        onClose={() => setPendingGateRequest(null)}
+        onAuthorized={(kind) => {
+          const req = pendingGateRequest;
+          setPendingGateRequest(null);
+          if (req) {
+            void runAnalysis(req.scope, req.targetSession, kind);
+          }
+        }}
+      />
     </section>
   );
 }

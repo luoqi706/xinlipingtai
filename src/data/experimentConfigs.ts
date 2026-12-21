@@ -22,6 +22,30 @@ import {
   NUMBER_SEQUENCE_PRACTICE_TRIALS,
   NUMBER_SEQUENCE_TIMING,
 } from './numberSequenceData';
+import {
+  WORD_DISCRIMINATION_ASSETS,
+  WORD_DISCRIMINATION_FORMAL_TRIALS,
+  WORD_DISCRIMINATION_PRACTICE_TRIALS,
+  WORD_DISCRIMINATION_TIMING,
+} from './wordDiscriminationData';
+import {
+  WORD_RHYME_ASSETS,
+  WORD_RHYME_FORMAL_TRIALS,
+  WORD_RHYME_PRACTICE_TRIALS,
+  WORD_RHYME_TIMING,
+} from './wordRhymeData';
+import {
+  SIMPLE_CALCULATION_ASSETS,
+  SIMPLE_CALCULATION_FORMAL_TRIALS,
+  SIMPLE_CALCULATION_PRACTICE_TRIALS,
+  SIMPLE_CALCULATION_TIMING,
+} from './simpleCalculationData';
+import {
+  VISUAL_SEARCH_ASSETS,
+  VISUAL_SEARCH_FORMAL_TRIALS,
+  VISUAL_SEARCH_PRACTICE_TRIALS,
+  VISUAL_SEARCH_TIMING,
+} from './visualSearchData';
 import { StimulusExperimentConfig } from '../components/StimulusExperimentRunner';
 
 export const DOT_COMPARISON_CONFIG: StimulusExperimentConfig = {
@@ -152,3 +176,149 @@ export const MORPHEME_AWARENESS_CONFIG: StimulusExperimentConfig = {
     hasFeedback: t.hasFeedback,
   })),
 };
+
+export const WORD_RHYME_CONFIG: StimulusExperimentConfig = {
+  moduleId: 'cyyy-4251',
+  taskCode: '4251',
+  taskName: '词语押韵',
+  filePrefix: 'cyyy',
+  metaColumnLabel: '词语 / 押韵',
+  leftAriaLabel: '押韵 √ (Q)',
+  rightAriaLabel: '不押韵 × (P)',
+  timeLimitLabel: '8 分钟',
+  startKeys: ['Space', 'Q', 'P'],
+  practiceIntroTheme: 'light',
+  shuffleFormal: false,
+  rtMode: 'all-valid',
+  assets: WORD_RHYME_ASSETS,
+  timing: WORD_RHYME_TIMING,
+  practiceTrials: WORD_RHYME_PRACTICE_TRIALS.map((t) => ({
+    trialNumber: t.trialNumber,
+    phase: t.phase,
+    imageName: t.imageName,
+    imagePath: t.imagePath,
+    correctKey: t.correctKey,
+    metaLabel: `${t.wordPair}（${t.correctKey === 'Q' ? '押韵' : '不押韵'}）`,
+    hasFeedback: t.hasFeedback,
+  })),
+  formalTrials: WORD_RHYME_FORMAL_TRIALS.map((t) => ({
+    trialNumber: t.trialNumber,
+    phase: t.phase,
+    imageName: t.imageName,
+    imagePath: t.imagePath,
+    correctKey: t.correctKey,
+    metaLabel: `${t.wordPair}（${t.correctKey === 'Q' ? '押韵' : '不押韵'}）`,
+    hasFeedback: t.hasFeedback,
+  })),
+};
+
+export const WORD_DISCRIMINATION_CONFIG: StimulusExperimentConfig = {
+  moduleId: 'cybx-4212',
+  taskCode: '4212',
+  taskName: '词语辨析',
+  filePrefix: 'cybx',
+  metaColumnLabel: '句子 / 选项',
+  leftAriaLabel: '选择左侧选项 (Q)',
+  rightAriaLabel: '选择右侧选项 (P)',
+  timeLimitLabel: '5 分钟',
+  startKeys: ['Space', 'Q', 'P'],
+  practiceIntroTheme: 'light',
+  shuffleFormal: false,
+  rtMode: 'all-valid',
+  assets: WORD_DISCRIMINATION_ASSETS,
+  timing: WORD_DISCRIMINATION_TIMING,
+  practiceTrials: WORD_DISCRIMINATION_PRACTICE_TRIALS.map((t) => ({
+    trialNumber: t.trialNumber,
+    phase: t.phase,
+    imageName: t.imageName,
+    imagePath: t.imagePath,
+    correctKey: t.correctKey,
+    metaLabel: `${t.sentence} [${t.leftOption} | ${t.rightOption}]`,
+    hasFeedback: t.hasFeedback,
+  })),
+  formalTrials: WORD_DISCRIMINATION_FORMAL_TRIALS.map((t) => ({
+    trialNumber: t.trialNumber,
+    phase: t.phase,
+    imageName: t.imageName,
+    imagePath: t.imagePath,
+    correctKey: t.correctKey,
+    metaLabel: `${t.sentence} [${t.leftOption} | ${t.rightOption}]`,
+    hasFeedback: t.hasFeedback,
+  })),
+};
+
+export const VISUAL_SEARCH_CONFIG: StimulusExperimentConfig = {
+  moduleId: 'sjss-2846',
+  taskCode: '2846',
+  taskName: '视觉搜索',
+  filePrefix: 'sjss',
+  metaColumnLabel: '目标信息',
+  leftAriaLabel: '无目标 (Q)',
+  rightAriaLabel: '有目标 (P)',
+  timeLimitLabel: '5 分钟',
+  startKeys: ['Space'],
+  practiceIntroTheme: 'light',
+  formalIntroText: '练习已完成。即将进入正式测验（有目标按 P，无目标按 Q；无反馈、每题限时 3 秒），按空格键或点击开始。',
+  shuffleFormal: false,
+  rtMode: 'all-valid',
+  assets: VISUAL_SEARCH_ASSETS,
+  timing: VISUAL_SEARCH_TIMING,
+  practiceTrials: VISUAL_SEARCH_PRACTICE_TRIALS.map((t) => ({
+    trialNumber: t.trialNumber,
+    phase: t.phase,
+    imageName: t.imageName,
+    imagePath: t.imagePath,
+    correctKey: t.correctKey,
+    metaLabel: t.targetDetail,
+    hasFeedback: t.hasFeedback,
+  })),
+  formalTrials: VISUAL_SEARCH_FORMAL_TRIALS.map((t) => ({
+    trialNumber: t.trialNumber,
+    phase: t.phase,
+    imageName: t.imageName,
+    imagePath: t.imagePath,
+    correctKey: t.correctKey,
+    metaLabel: t.targetDetail,
+    hasFeedback: t.hasFeedback,
+  })),
+};
+
+export const SIMPLE_CALCULATION_CONFIG: StimulusExperimentConfig = {
+  moduleId: 'jsjs-4218',
+  taskCode: '4218',
+  taskName: '简单数字计算',
+  filePrefix: 'jsjs',
+  metaColumnLabel: '算式 / 选项',
+  leftAriaLabel: '选择左下方数字 (Q)',
+  rightAriaLabel: '选择右下方数字 (P)',
+  timeLimitLabel: '5 分钟',
+  startKeys: ['Space', 'Q', 'P'],
+  practiceIntroTheme: 'dark',
+  practiceIntroText:
+    '屏幕上方将呈现一道 20 以内减法算式，下方左右两侧分别显示两个备选答案。左下方正确请按 Q 键，右下方正确请按 P 键。先进行 5 题练习（含反馈），按空格或 Q/P 键开始。',
+  formalIntroText:
+    '练习已完成。即将进入正式测验（共 30 题、无反馈、限时 5 分钟），左下方按 Q 键，右下方按 P 键，按空格或 Q/P 键开始。',
+  shuffleFormal: false,
+  rtMode: 'all-valid',
+  assets: SIMPLE_CALCULATION_ASSETS,
+  timing: SIMPLE_CALCULATION_TIMING,
+  practiceTrials: SIMPLE_CALCULATION_PRACTICE_TRIALS.map((t) => ({
+    trialNumber: t.trialNumber,
+    phase: t.phase,
+    imageName: t.imageName,
+    imagePath: t.imagePath,
+    correctKey: t.correctKey,
+    metaLabel: `${t.expression} [${t.leftOption} | ${t.rightOption}]`,
+    hasFeedback: t.hasFeedback,
+  })),
+  formalTrials: SIMPLE_CALCULATION_FORMAL_TRIALS.map((t) => ({
+    trialNumber: t.trialNumber,
+    phase: t.phase,
+    imageName: t.imageName,
+    imagePath: t.imagePath,
+    correctKey: t.correctKey,
+    metaLabel: `${t.expression} [${t.leftOption} | ${t.rightOption}]`,
+    hasFeedback: t.hasFeedback,
+  })),
+};
+

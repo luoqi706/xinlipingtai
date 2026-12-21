@@ -37,18 +37,53 @@ import {
   NUMBER_SEQUENCE_PRACTICE_TRIALS,
   NUMBER_SEQUENCE_TIMING,
 } from '../data/numberSequenceData';
+import {
+  SIMPLE_CALCULATION_ASSETS,
+  SIMPLE_CALCULATION_FORMAL_TRIALS,
+  SIMPLE_CALCULATION_PRACTICE_TRIALS,
+  SIMPLE_CALCULATION_TIMING,
+} from '../data/simpleCalculationData';
+import {
+  VISUAL_SEARCH_ASSETS,
+  VISUAL_SEARCH_FORMAL_TRIALS,
+  VISUAL_SEARCH_PRACTICE_TRIALS,
+  VISUAL_SEARCH_TIMING,
+} from '../data/visualSearchData';
+import {
+  VISUAL_TRACKING_ASSETS,
+  VISUAL_TRACKING_FORMAL_TRIALS,
+  VISUAL_TRACKING_PRACTICE_TRIALS,
+  VISUAL_TRACKING_TIMING,
+  formatVisualTrackingAnswerKey,
+} from '../data/visualTrackingData';
+import {
+  WORD_DISCRIMINATION_ASSETS,
+  WORD_DISCRIMINATION_FORMAL_TRIALS,
+  WORD_DISCRIMINATION_PRACTICE_TRIALS,
+  WORD_DISCRIMINATION_TIMING,
+} from '../data/wordDiscriminationData';
+import {
+  WORD_RHYME_ASSETS,
+  WORD_RHYME_FORMAL_TRIALS,
+  WORD_RHYME_PRACTICE_TRIALS,
+  WORD_RHYME_TIMING,
+} from '../data/wordRhymeData';
 import { API_CONTRACT_SNIPPET } from '../data/frameworkCatalog';
 import {
-  fetchIntegrationConfigs,
+  clearApiCallLogs,
+  fetchApiCallLogs,
+  fetchApiGatewayConfig,
   fetchServerHealth,
-  pingIntegrationEndpoint,
-  saveIntegrationConfigs,
+  saveApiGatewayConfig,
+  testApiGatewayChannel,
 } from '../services/apiClient';
 import {
+  ApiCallLogEntry,
+  ApiChannelId,
+  ApiGatewayConfig,
   AssessmentModule,
   AssessmentQuestionSchema,
   HealthStatusResponse,
-  IntegrationSlotConfig,
   PingTestResult,
   QuestionFormat,
 } from '../types';
@@ -107,13 +142,26 @@ export function DeveloperWorkbench({
   const [qReverse, setQReverse] = useState(false);
   const [qCustomOptions, setQCustomOptions] = useState('');
 
-  // API & Key integration state
+  // Primary & Secondary API gateway state
   const [health, setHealth] = useState<HealthStatusResponse | null>(null);
-  const [slots, setSlots] = useState<IntegrationSlotConfig[]>([]);
+  const [apiConfig, setApiConfig] = useState<ApiGatewayConfig | null>(null);
+  const [primaryBaseUrl, setPrimaryBaseUrl] = useState('');
+  const [primaryModel, setPrimaryModel] = useState('gpt-4o-mini');
+  const [primaryKeyInput, setPrimaryKeyInput] = useState('');
+  const [showPrimaryKey, setShowPrimaryKey] = useState(false);
+
+  const [secondaryBaseUrl, setSecondaryBaseUrl] = useState('');
+  const [secondaryModel, setSecondaryModel] = useState('gpt-4o-mini');
+  const [secondaryKeyInput, setSecondaryKeyInput] = useState('');
+  const [showSecondaryKey, setShowSecondaryKey] = useState(false);
+
+  const [taskOverrides, setTaskOverrides] = useState<Record<string, ApiChannelId>>({});
+  const [apiLogs, setApiLogs] = useState<ApiCallLogEntry[]>([]);
   const [loadingApi, setLoadingApi] = useState(false);
   const [savingApi, setSavingApi] = useState(false);
+  const [testingChannel, setTestingChannel] = useState<ApiChannelId | null>(null);
   const [apiNotice, setApiNotice] = useState<string | null>(null);
-  const [pingResults, setPingResults] = useState<Record<string, PingTestResult>>({});
+  const [pingResults, setPingResults] = useState<Partial<Record<ApiChannelId, PingTestResult>>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -134,17 +182,28 @@ export function DeveloperWorkbench({
     }
   }, [modules, selectedModuleId]);
 
+  const applyServerApiConfig = (cfg: ApiGatewayConfig) => {
+    setApiConfig(cfg);
+    setPrimaryBaseUrl(cfg.primary.baseUrl);
+    setPrimaryModel(cfg.primary.model || 'gpt-4o-mini');
+    setSecondaryBaseUrl(cfg.secondary.baseUrl);
+    setSecondaryModel(cfg.secondary.model || 'gpt-4o-mini');
+    setTaskOverrides(cfg.taskOverrides || {});
+  };
+
   const loadBackendIntegrations = async () => {
     setLoadingApi(true);
     try {
-      const [healthRes, slotsRes] = await Promise.all([
+      const [healthRes, cfgRes, logsRes] = await Promise.all([
         fetchServerHealth(),
-        fetchIntegrationConfigs(),
+        fetchApiGatewayConfig(),
+        fetchApiCallLogs(),
       ]);
       setHealth(healthRes);
-      setSlots(slotsRes);
+      applyServerApiConfig(cfgRes);
+      setApiLogs(logsRes);
     } catch {
-      setApiNotice('未能连接到本地 Node/Express 服务端接口，请检查服务是否启动。');
+      setApiNotice('未能连接到服务端接口，请检查服务是否启动。');
     } finally {
       setLoadingApi(false);
     }
@@ -231,23 +290,31 @@ export function DeveloperWorkbench({
     });
   };
 
-  const handleSlotChange = (
-    slotId: string,
-    field: keyof IntegrationSlotConfig,
-    value: string | number
-  ) => {
-    setSlots((prev) =>
-      prev.map((slot) => (slot.id === slotId ? { ...slot, [field]: value } : slot))
-    );
-  };
-
-  const handleSaveSlots = async () => {
+  const handleSaveApiConfig = async (options?: { clearPrimaryKey?: boolean; clearSecondaryKey?: boolean }) => {
     setSavingApi(true);
     setApiNotice(null);
     try {
-      const updated = await saveIntegrationConfigs(slots);
-      setSlots(updated);
-      setApiNotice('接口端点参数已保存至服务端网关配置（密钥保持服务端环境变量隔离）。');
+      const updated = await saveApiGatewayConfig({
+        primary: {
+          baseUrl: primaryBaseUrl,
+          model: primaryModel,
+          apiKey: primaryKeyInput.trim() || undefined,
+          clearKey: options?.clearPrimaryKey,
+        },
+        secondary: {
+          baseUrl: secondaryBaseUrl,
+          model: secondaryModel,
+          apiKey: secondaryKeyInput.trim() || undefined,
+          clearKey: options?.clearSecondaryKey,
+        },
+        taskOverrides,
+      });
+      applyServerApiConfig(updated);
+      setPrimaryKeyInput('');
+      setSecondaryKeyInput('');
+      const healthRes = await fetchServerHealth().catch(() => null);
+      if (healthRes) setHealth(healthRes);
+      setApiNotice('已保存 API 与任务路由配置（密钥仅存服务端内存，重启前有效；永久保存请填入 .env）。');
     } catch {
       setApiNotice('保存配置失败，请检查后端服务状态。');
     } finally {
@@ -255,24 +322,82 @@ export function DeveloperWorkbench({
     }
   };
 
-  const handleTestPing = async (slot: IntegrationSlotConfig) => {
+  const handleTestChannel = async (channel: ApiChannelId) => {
+    setTestingChannel(channel);
+    setApiNotice(null);
     try {
-      const res = await pingIntegrationEndpoint({
-        slotId: slot.id,
-        baseUrl: slot.baseUrl,
-        endpointPath: slot.endpointPath,
-      });
-      setPingResults((prev) => ({ ...prev, [slot.id]: res }));
+      const hasUnsaved =
+        (channel === 'primary' && primaryKeyInput.trim()) ||
+        (channel === 'secondary' && secondaryKeyInput.trim());
+      if (hasUnsaved) {
+        const updated = await saveApiGatewayConfig({
+          primary: {
+            baseUrl: primaryBaseUrl,
+            model: primaryModel,
+            apiKey: primaryKeyInput.trim() || undefined,
+          },
+          secondary: {
+            baseUrl: secondaryBaseUrl,
+            model: secondaryModel,
+            apiKey: secondaryKeyInput.trim() || undefined,
+          },
+          taskOverrides,
+        });
+        applyServerApiConfig(updated);
+        setPrimaryKeyInput('');
+        setSecondaryKeyInput('');
+      }
+      const res = await testApiGatewayChannel(channel);
+      setPingResults((prev) => ({ ...prev, [channel]: res }));
+      const logs = await fetchApiCallLogs().catch(() => null);
+      if (logs) setApiLogs(logs);
+      const healthRes = await fetchServerHealth().catch(() => null);
+      if (healthRes) setHealth(healthRes);
     } catch {
       setPingResults((prev) => ({
         ...prev,
-        [slot.id]: {
-          reachable: false,
-          mode: 'error',
-          message: '接口探针调用失败',
+        [channel]: {
+          ok: false,
+          channel,
+          statusCode: null,
+          latencyMs: 0,
+          endpoint: '',
+          message: '测试请求异常',
         },
       }));
+    } finally {
+      setTestingChannel(null);
     }
+  };
+
+  const handleRefreshLogs = async () => {
+    try {
+      const logs = await fetchApiCallLogs();
+      setApiLogs(logs);
+    } catch {
+      setApiNotice('刷新调用记录失败。');
+    }
+  };
+
+  const handleClearLogs = async () => {
+    try {
+      const logs = await clearApiCallLogs();
+      setApiLogs(logs);
+    } catch {
+      setApiNotice('清空调用记录失败。');
+    }
+  };
+
+  const handleTaskOverrideChange = (moduleId: string, channel: ApiChannelId) => {
+    setTaskOverrides((prev) => {
+      const next = { ...prev };
+      if (channel === 'primary') {
+        delete next[moduleId];
+      } else {
+        next[moduleId] = 'secondary';
+      }
+      return next;
+    });
   };
 
   const handleCopyText = async (key: string, text: string) => {
@@ -334,7 +459,7 @@ export function DeveloperWorkbench({
                 }`}
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>API 与密钥预留</span>
+                <span>API 与调用记录</span>
               </button>
               <button
                 type="button"
@@ -417,6 +542,16 @@ export function DeveloperWorkbench({
                           ? '已载入 2 + 50 题素材'
                           : mod.runnerType === 'morpheme-awareness'
                           ? '已载入 5 + 40 题素材'
+                          : mod.runnerType === 'word-rhyme'
+                          ? '已载入 2 + 80 题素材'
+                          : mod.runnerType === 'word-discrimination'
+                          ? '已载入 2 + 70 题素材'
+                          : mod.runnerType === 'visual-tracking'
+                          ? '已载入 2 + 20 题素材'
+                          : mod.runnerType === 'visual-search'
+                          ? '已载入 5 + 60 题素材'
+                          : mod.runnerType === 'simple-calculation'
+                          ? '已载入 5 + 30 题素材'
                           : `已录入 ${mod.questions.length} 题 / 规划 ${mod.plannedItemCount} 题`}
                       </p>
                     </button>
@@ -653,16 +788,139 @@ export function DeveloperWorkbench({
                   </div>
 
                   {/* Loaded Experiment Asset Manifest OR Custom Question Builder */}
-                  {selectedModule.runnerType === 'dot-comparison' ||
+                  {selectedModule.runnerType === 'visual-tracking' ? (
+                    (() => {
+                      const previewAssets = [
+                        { label: '练习指导语', src: VISUAL_TRACKING_ASSETS.practiceIntro, light: true },
+                        { label: '准备启动页', src: VISUAL_TRACKING_ASSETS.readyScreen, light: false },
+                        { label: '反馈：做对0个', src: VISUAL_TRACKING_ASSETS.feedbackByCount[0], light: false },
+                        { label: '反馈：做对1个', src: VISUAL_TRACKING_ASSETS.feedbackByCount[1], light: false },
+                        { label: '反馈：做对2个', src: VISUAL_TRACKING_ASSETS.feedbackByCount[2], light: false },
+                        { label: '反馈：做对3个', src: VISUAL_TRACKING_ASSETS.feedbackByCount[3], light: false },
+                      ];
+                      const allTrials = [
+                        ...VISUAL_TRACKING_PRACTICE_TRIALS,
+                        ...VISUAL_TRACKING_FORMAL_TRIALS,
+                      ];
+                      return (
+                        <div className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-5">
+                          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E4E8E2]">
+                            <div>
+                              <h3 className="font-display text-base font-semibold text-[#1B241F]">
+                                已载入实验序列（练习 {VISUAL_TRACKING_PRACTICE_TRIALS.length} + 正式 {VISUAL_TRACKING_FORMAL_TRIALS.length}）
+                              </h3>
+                              <p className="text-xs text-[#5A665E] font-mono tabular-nums mt-0.5">
+                                空屏 {VISUAL_TRACKING_TIMING.blankIntervalMs}ms · 反馈 {VISUAL_TRACKING_TIMING.feedbackDurationMs}ms · 单题不限时 · 正式限时 {VISUAL_TRACKING_TIMING.formalTimeLimitMs / 1000}s · 移入路径区自动隐藏
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={onPreviewInFrontstage}
+                              className="text-xs font-medium text-[#2E5B45] hover:underline underline-offset-4 cursor-pointer"
+                            >
+                              返回站点启动测验 →
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            {previewAssets.map((asset) => (
+                              <div
+                                key={asset.label}
+                                className={`border border-[#E4E8E2] rounded-xl overflow-hidden ${
+                                  asset.light ? 'bg-white' : 'bg-black'
+                                }`}
+                              >
+                                <div className="aspect-video flex items-center justify-center">
+                                  <img
+                                    src={asset.src}
+                                    alt={asset.label}
+                                    className="w-full h-full object-contain"
+                                  />
+                                </div>
+                                <div className="px-2.5 py-1.5 bg-[#F7F8F6] text-[11px] text-[#5A665E] font-medium">
+                                  {asset.label}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="border border-[#E4E8E2] rounded-xl overflow-hidden">
+                            <div className="overflow-x-auto max-h-[420px]">
+                              <table className="w-full text-xs text-left">
+                                <thead className="bg-[#F2F5F1] text-[#5A665E] sticky top-0">
+                                  <tr>
+                                    <th className="py-2.5 px-3 font-medium">试次</th>
+                                    <th className="py-2.5 px-3 font-medium">阶段</th>
+                                    <th className="py-2.5 px-3 font-medium">预览</th>
+                                    <th className="py-2.5 px-3 font-medium">图片名</th>
+                                    <th className="py-2.5 px-3 font-medium">行数 / 高亮</th>
+                                    <th className="py-2.5 px-3 font-medium">正确答案</th>
+                                    <th className="py-2.5 px-3 font-medium">反馈</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#ECEFE9] font-mono tabular-nums">
+                                  {allTrials.map((trial) => (
+                                    <tr key={`${trial.phase}-${trial.trialNumber}`} className="hover:bg-[#F7F8F6]">
+                                      <td className="py-2 px-3">{trial.trialNumber}</td>
+                                      <td className="py-2 px-3 font-sans">
+                                        {trial.phase === 'practice' ? '练习' : '正式'}
+                                      </td>
+                                      <td className="py-1.5 px-3">
+                                        <img
+                                          src={trial.imagePath}
+                                          alt={trial.imageName}
+                                          loading="lazy"
+                                          className="w-11 h-11 object-contain bg-white border border-[#E4E8E2] rounded p-0.5"
+                                        />
+                                      </td>
+                                      <td className="py-2 px-3">{trial.imageName}</td>
+                                      <td className="py-2 px-3 font-sans">
+                                        <span className="inline-flex items-center gap-1.5">
+                                          <span
+                                            className="w-2.5 h-2.5 rounded-xs inline-block"
+                                            style={{
+                                              backgroundColor:
+                                                trial.highlightColor === 'red' ? '#9E2A2B' : '#1B241F',
+                                            }}
+                                          />
+                                          <span>
+                                            1–{trial.rowCount}（{trial.highlights.join('、')}）
+                                          </span>
+                                        </span>
+                                      </td>
+                                      <td className="py-2 px-3 font-semibold text-[#2E5B45]">
+                                        {formatVisualTrackingAnswerKey(trial)}
+                                      </td>
+                                      <td className="py-2 px-3 font-sans text-[#5A665E]">
+                                        {trial.hasFeedback ? '有' : '无'}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()
+                  ) : selectedModule.runnerType === 'dot-comparison' ||
                   selectedModule.runnerType === 'mental-rotation' ||
                   selectedModule.runnerType === 'number-sequence' ||
-                  selectedModule.runnerType === 'morpheme-awareness' ? (
+                  selectedModule.runnerType === 'morpheme-awareness' ||
+                  selectedModule.runnerType === 'word-rhyme' ||
+                  selectedModule.runnerType === 'word-discrimination' ||
+                  selectedModule.runnerType === 'visual-search' ||
+                  selectedModule.runnerType === 'simple-calculation' ? (
                     (() => {
                       const isDot = selectedModule.runnerType === 'dot-comparison';
                       const isNumberSeq = selectedModule.runnerType === 'number-sequence';
                       const isMorpheme = selectedModule.runnerType === 'morpheme-awareness';
+                      const isWordRhyme = selectedModule.runnerType === 'word-rhyme';
+                      const isWordDisc = selectedModule.runnerType === 'word-discrimination';
+                      const isVisualSearch = selectedModule.runnerType === 'visual-search';
+                      const isSimpleCalc = selectedModule.runnerType === 'simple-calculation';
                       const assets: {
-                        practiceIntro: string;
+                        practiceIntro?: string;
                         formalIntro?: string;
                         feedbackRight?: string;
                         feedbackWrong?: string;
@@ -672,6 +930,14 @@ export function DeveloperWorkbench({
                         ? NUMBER_SEQUENCE_ASSETS
                         : isMorpheme
                         ? MORPHEME_ASSETS
+                        : isWordRhyme
+                        ? WORD_RHYME_ASSETS
+                        : isWordDisc
+                        ? WORD_DISCRIMINATION_ASSETS
+                        : isVisualSearch
+                        ? VISUAL_SEARCH_ASSETS
+                        : isSimpleCalc
+                        ? SIMPLE_CALCULATION_ASSETS
                         : MENTAL_ROTATION_ASSETS;
                       const timing = isDot
                         ? DOT_TIMING
@@ -679,6 +945,14 @@ export function DeveloperWorkbench({
                         ? NUMBER_SEQUENCE_TIMING
                         : isMorpheme
                         ? MORPHEME_TIMING
+                        : isWordRhyme
+                        ? WORD_RHYME_TIMING
+                        : isWordDisc
+                        ? WORD_DISCRIMINATION_TIMING
+                        : isVisualSearch
+                        ? VISUAL_SEARCH_TIMING
+                        : isSimpleCalc
+                        ? SIMPLE_CALCULATION_TIMING
                         : MENTAL_ROTATION_TIMING;
                       const practiceList = isDot
                         ? DOT_PRACTICE_TRIALS.map((t) => ({
@@ -707,6 +981,46 @@ export function DeveloperWorkbench({
                             imagePath: t.imagePath,
                             imageName: t.imageName,
                             detail: `${t.targetWord}（${t.morphemeChar}）[${t.leftWord} | ${t.rightWord}]`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : isWordRhyme
+                        ? WORD_RHYME_PRACTICE_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.wordPair}（${t.correctKey === 'Q' ? '押韵' : '不押韵'}）`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : isWordDisc
+                        ? WORD_DISCRIMINATION_PRACTICE_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.sentence} [${t.leftOption} | ${t.rightOption}]`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : isVisualSearch
+                        ? VISUAL_SEARCH_PRACTICE_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: t.targetDetail,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : isSimpleCalc
+                        ? SIMPLE_CALCULATION_PRACTICE_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.expression} [${t.leftOption} | ${t.rightOption}]`,
                             correctKey: t.correctKey,
                             hasFeedback: t.hasFeedback,
                           }))
@@ -749,6 +1063,46 @@ export function DeveloperWorkbench({
                             correctKey: t.correctKey,
                             hasFeedback: t.hasFeedback,
                           }))
+                        : isWordRhyme
+                        ? WORD_RHYME_FORMAL_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.wordPair}（${t.correctKey === 'Q' ? '押韵' : '不押韵'}）`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : isWordDisc
+                        ? WORD_DISCRIMINATION_FORMAL_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.sentence} [${t.leftOption} | ${t.rightOption}]`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : isVisualSearch
+                        ? VISUAL_SEARCH_FORMAL_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: t.targetDetail,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
+                        : isSimpleCalc
+                        ? SIMPLE_CALCULATION_FORMAL_TRIALS.map((t) => ({
+                            trialNumber: t.trialNumber,
+                            phase: t.phase,
+                            imagePath: t.imagePath,
+                            imageName: t.imageName,
+                            detail: `${t.expression} [${t.leftOption} | ${t.rightOption}]`,
+                            correctKey: t.correctKey,
+                            hasFeedback: t.hasFeedback,
+                          }))
                         : MENTAL_ROTATION_FORMAL_TRIALS.map((t) => ({
                             trialNumber: t.trialNumber,
                             phase: t.phase,
@@ -759,7 +1113,7 @@ export function DeveloperWorkbench({
                             hasFeedback: t.hasFeedback,
                           }));
                       const previewAssets = [
-                        { label: '练习指导语', src: assets.practiceIntro, light: isMorpheme },
+                        { label: '练习指导语', src: assets.practiceIntro, light: isMorpheme || isWordRhyme || isWordDisc || isVisualSearch },
                         { label: '正式指导语', src: assets.formalIntro, light: false },
                         { label: '正确反馈', src: assets.feedbackRight, light: false },
                         { label: '错误反馈', src: assets.feedbackWrong, light: false },
@@ -822,6 +1176,14 @@ export function DeveloperWorkbench({
                                         ? '序列 / 选项'
                                         : isMorpheme
                                         ? '目标词 / 选项'
+                                        : isWordRhyme
+                                        ? '词语 / 押韵'
+                                        : isWordDisc
+                                        ? '句子 / 选项'
+                                        : isVisualSearch
+                                        ? '目标信息'
+                                        : isSimpleCalc
+                                        ? '算式 / 选项'
                                         : '正确方向'}
                                     </th>
                                     <th className="py-2.5 px-3 font-medium">正确键</th>
@@ -1023,20 +1385,20 @@ export function DeveloperWorkbench({
           </div>
         )}
 
-        {/* TAB 2: API & Server-Side Key Binding Center */}
+        {/* TAB 2: Primary / Secondary API Config, Task Routing & Call Logs */}
         {activeTab === 'api' && (
           <div className="space-y-6">
-            {/* Server Environment Key Status Bar */}
-            <div className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <h2 className="font-display text-lg font-semibold text-[#1B241F]">
-                    服务端环境变量密钥绑定状态（/api/health）
-                  </h2>
-                  <p className="text-xs text-[#5A665E]">
-                    出于安全合规，所有真实 API Key 均在服务端 <code className="font-mono">.env</code> 或部署密钥面板填写，浏览器前端仅可查看绑定状态并配置网关地址。
-                  </p>
-                </div>
+            {/* Top Action Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <h2 className="font-display text-lg font-semibold text-[#1B241F]">
+                  主 / 副 API 接口配置
+                </h2>
+                <p className="text-xs text-[#5A665E]">
+                  默认所有单任务分析与账号总分析统一走<strong>主 API</strong>；可在下方单独为某项任务切换至<strong>副 API</strong>。
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={loadBackendIntegrations}
@@ -1044,210 +1406,429 @@ export function DeveloperWorkbench({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1B241F] bg-[#F2F5F1] hover:bg-[#E4E8E2] rounded-lg transition-colors cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${loadingApi ? 'animate-spin' : ''}`} />
-                  <span>刷新服务端状态</span>
+                  <span>刷新状态</span>
                 </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-                {[
-                  {
-                    envKey: 'PSYCHOLOGY_ENGINE_API_KEY',
-                    label: '大数据常模分析引擎密钥',
-                    bound: health?.envBindings.PSYCHOLOGY_ENGINE_API_KEY ?? false,
-                  },
-                  {
-                    envKey: 'REPORT_LLM_API_KEY',
-                    label: '育儿报告生成模型密钥',
-                    bound: health?.envBindings.REPORT_LLM_API_KEY ?? false,
-                  },
-                  {
-                    envKey: 'GEMINI_API_KEY',
-                    label: 'AI 能力预留密钥位',
-                    bound: health?.envBindings.GEMINI_API_KEY ?? false,
-                  },
-                ].map((binding) => (
-                  <div
-                    key={binding.envKey}
-                    className="p-4 bg-[#F7F8F6] border border-[#E4E8E2] rounded-xl space-y-1.5"
-                  >
-                    <p className="font-mono text-xs font-medium text-[#1B241F]">
-                      {binding.envKey}
-                    </p>
-                    <p className="text-xs text-[#5A665E]">{binding.label}</p>
-                    <p
-                      className={`text-xs font-medium pt-1 ${
-                        binding.bound ? 'text-[#2E5B45]' : 'text-[#9A5B25]'
-                      }`}
-                    >
-                      {binding.bound ? '状态：服务端已注入密钥' : '状态：尚未绑定（请在 .env 中配置）'}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Editable Endpoint Slots */}
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="font-display text-lg font-semibold text-[#1B241F]">
-                    外部 API 接口与鉴权槽位配置
-                  </h2>
-                  <p className="text-xs text-[#5A665E]">
-                    填写您的算法服务或第三方平台 Base URL、路径、请求头与对应的环境变量密钥名称。
-                  </p>
-                </div>
-
                 <button
                   type="button"
-                  onClick={handleSaveSlots}
+                  onClick={() => handleSaveApiConfig()}
                   disabled={savingApi}
                   className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#2E5B45] hover:bg-[#234735] rounded-lg transition-colors cursor-pointer disabled:opacity-60"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>{savingApi ? '正在保存...' : '保存接口槽位配置'}</span>
+                  <span>{savingApi ? '保存中...' : '保存全部配置'}</span>
                 </button>
               </div>
+            </div>
 
-              {apiNotice && (
-                <div className="px-4 py-3 text-xs text-[#2E5B45] bg-[#2E5B45]/8 border border-[#2E5B45]/25 rounded-xl">
-                  {apiNotice}
+            {apiNotice && (
+              <div className="px-4 py-3 text-xs text-[#2E5B45] bg-[#2E5B45]/8 border border-[#2E5B45]/25 rounded-xl">
+                {apiNotice}
+              </div>
+            )}
+
+            {/* Primary & Secondary API Cards */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Primary API */}
+              <div className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-[#E4E8E2]">
+                  <div>
+                    <h3 className="font-display text-base font-semibold text-[#1B241F]">主 API</h3>
+                    <p className="text-xs text-[#5A665E] mt-0.5">全部测验分析与总分析默认通道</p>
+                  </div>
+                  <span
+                    className={`text-xs font-medium ${
+                      health?.primaryConfigured ? 'text-[#2E5B45]' : 'text-[#9A5B25]'
+                    }`}
+                  >
+                    {health?.primaryConfigured ? '已就绪' : '未配置'}
+                  </span>
                 </div>
-              )}
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {slots.map((slot) => {
-                  const pingResult = pingResults[slot.id];
-                  return (
-                    <div
-                      key={slot.id}
-                      className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-4"
-                    >
-                      <div className="flex items-start justify-between gap-4 pb-3 border-b border-[#E4E8E2]">
-                        <div>
-                          <h3 className="font-display text-base font-semibold text-[#1B241F]">
-                            {slot.name}
-                          </h3>
-                          <p className="text-xs text-[#5A665E] mt-0.5">{slot.purpose}</p>
-                        </div>
-                        <span className="font-mono text-xs text-[#5A665E]">{slot.id}</span>
-                      </div>
+                <div className="space-y-3.5">
+                  <div className="space-y-1">
+                    <label htmlFor="primary-url" className="text-xs font-medium text-[#1B241F]">
+                      API Base URL
+                    </label>
+                    <input
+                      id="primary-url"
+                      value={primaryBaseUrl}
+                      onChange={(e) => setPrimaryBaseUrl(e.target.value)}
+                      placeholder="https://api.openai.com/v1"
+                      className="w-full px-3 py-2 text-xs font-mono bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                    />
+                  </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div className="sm:col-span-2 space-y-1">
-                          <label className="text-xs font-medium text-[#1B241F]">
-                            API 服务基地址 (Base URL)
-                          </label>
-                          <input
-                            value={slot.baseUrl}
-                            onChange={(e) => handleSlotChange(slot.id, 'baseUrl', e.target.value)}
-                            placeholder="https://api.your-domain.com/v1"
-                            className="w-full px-3 py-2 text-xs font-mono bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-xs font-medium text-[#1B241F]">
-                            接口路径 (Endpoint Path)
-                          </label>
-                          <input
-                            value={slot.endpointPath}
-                            onChange={(e) =>
-                              handleSlotChange(slot.id, 'endpointPath', e.target.value)
-                            }
-                            placeholder="/assessments/evaluate"
-                            className="w-full px-3 py-2 text-xs font-mono bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-xs font-medium text-[#1B241F]">
-                            鉴权请求头 (Auth Header)
-                          </label>
-                          <input
-                            value={slot.authHeader}
-                            onChange={(e) =>
-                              handleSlotChange(slot.id, 'authHeader', e.target.value)
-                            }
-                            placeholder="Authorization / X-API-Key"
-                            className="w-full px-3 py-2 text-xs font-mono bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-xs font-medium text-[#1B241F]">
-                            服务端密钥变量名 (Env Key)
-                          </label>
-                          <input
-                            value={slot.envKeyName}
-                            onChange={(e) =>
-                              handleSlotChange(slot.id, 'envKeyName', e.target.value)
-                            }
-                            placeholder="PSYCHOLOGY_ENGINE_API_KEY"
-                            className="w-full px-3 py-2 text-xs font-mono bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-xs font-medium text-[#1B241F]">
-                            模型或算法引擎 ID
-                          </label>
-                          <input
-                            value={slot.modelOrEngineId}
-                            onChange={(e) =>
-                              handleSlotChange(slot.id, 'modelOrEngineId', e.target.value)
-                            }
-                            placeholder="chuuhe-norm-v1"
-                            className="w-full px-3 py-2 text-xs font-mono bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="pt-3 border-t border-[#ECEFE9] flex flex-wrap items-center justify-between gap-3">
-                        <span className="text-xs text-[#5A665E]">
-                          {slot.keyBoundInEnv
-                            ? `环境变量 ${slot.envKeyName} 已就绪`
-                            : `待在 .env 中填入 ${slot.envKeyName}`}
-                        </span>
-
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="primary-key" className="text-xs font-medium text-[#1B241F]">
+                        API Key
+                      </label>
+                      {apiConfig?.primary.hasKey && (
                         <button
                           type="button"
-                          onClick={() => handleTestPing(slot)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-[#2E5B45] bg-[#F2F5F1] hover:bg-[#E4E8E2] rounded-lg transition-colors cursor-pointer"
+                          onClick={() => handleSaveApiConfig({ clearPrimaryKey: true })}
+                          className="text-[11px] text-[#B43C3C] hover:underline cursor-pointer"
                         >
-                          <Activity className="w-3.5 h-3.5" />
-                          <span>测试接口连通性</span>
+                          清除已存 Key ({apiConfig.primary.keyPreview})
                         </button>
-                      </div>
-
-                      {pingResult && (
-                        <div className="p-3 bg-[#F7F8F6] border border-[#DCE3DD] rounded-xl text-xs text-[#5A665E] space-y-1">
-                          <p className="font-medium text-[#1B241F]">{pingResult.message}</p>
-                          {pingResult.targetUrl && (
-                            <p className="font-mono break-all text-[11px]">
-                              目标地址：{pingResult.targetUrl}
-                            </p>
-                          )}
-                        </div>
                       )}
                     </div>
-                  );
-                })}
+                    <div className="relative">
+                      <input
+                        id="primary-key"
+                        type={showPrimaryKey ? 'text' : 'password'}
+                        value={primaryKeyInput}
+                        onChange={(e) => setPrimaryKeyInput(e.target.value)}
+                        placeholder={
+                          apiConfig?.primary.hasKey
+                            ? `已配置（${apiConfig.primary.keyPreview}），留空则保持不变`
+                            : 'sk-...'
+                        }
+                        className="w-full pl-3 pr-9 py-2 text-xs font-mono bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPrimaryKey((v) => !v)}
+                        aria-label={showPrimaryKey ? '隐藏密钥' : '显示密钥'}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#66736B] hover:text-[#1B241F] cursor-pointer"
+                      >
+                        {showPrimaryKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="primary-model" className="text-xs font-medium text-[#1B241F]">
+                      模型名称 (Model)
+                    </label>
+                    <input
+                      id="primary-model"
+                      value={primaryModel}
+                      onChange={(e) => setPrimaryModel(e.target.value)}
+                      placeholder="gpt-4o-mini / deepseek-chat / qwen-plus"
+                      className="w-full px-3 py-2 text-xs font-mono bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-[#ECEFE9] flex items-center justify-between gap-3">
+                  <span className="text-[11px] text-[#66736B]">
+                    {apiConfig?.primary.source === 'env'
+                      ? '来源：服务端环境变量'
+                      : apiConfig?.primary.source === 'runtime'
+                      ? '来源：后台页面填写'
+                      : '未填写'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleTestChannel('primary')}
+                    disabled={testingChannel === 'primary'}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-[#2E5B45] bg-[#F2F5F1] hover:bg-[#E4E8E2] rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>{testingChannel === 'primary' ? '测试中...' : '测试主 API'}</span>
+                  </button>
+                </div>
+
+                {pingResults.primary && (
+                  <div
+                    className={`p-3 rounded-xl text-xs border ${
+                      pingResults.primary.ok
+                        ? 'bg-[#2E5B45]/6 border-[#2E5B45]/25 text-[#2E5B45]'
+                        : 'bg-[#FDF5F5] border-[#E8D0D0] text-[#B43C3C]'
+                    }`}
+                  >
+                    <p className="font-medium">{pingResults.primary.message}</p>
+                    {pingResults.primary.latencyMs > 0 && (
+                      <p className="font-mono text-[11px] opacity-80 mt-0.5">
+                        {pingResults.primary.latencyMs} ms
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
+
+              {/* Secondary API */}
+              <div className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-[#E4E8E2]">
+                  <div>
+                    <h3 className="font-display text-base font-semibold text-[#1B241F]">副 API（可选）</h3>
+                    <p className="text-xs text-[#5A665E] mt-0.5">仅用于下方单独指定的测验任务分析</p>
+                  </div>
+                  <span
+                    className={`text-xs font-medium ${
+                      health?.secondaryConfigured ? 'text-[#2E5B45]' : 'text-[#66736B]'
+                    }`}
+                  >
+                    {health?.secondaryConfigured ? '已就绪' : '未启用'}
+                  </span>
+                </div>
+
+                <div className="space-y-3.5">
+                  <div className="space-y-1">
+                    <label htmlFor="secondary-url" className="text-xs font-medium text-[#1B241F]">
+                      API Base URL
+                    </label>
+                    <input
+                      id="secondary-url"
+                      value={secondaryBaseUrl}
+                      onChange={(e) => setSecondaryBaseUrl(e.target.value)}
+                      placeholder="https://api.deepseek.com/v1"
+                      className="w-full px-3 py-2 text-xs font-mono bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="secondary-key" className="text-xs font-medium text-[#1B241F]">
+                        API Key
+                      </label>
+                      {apiConfig?.secondary.hasKey && (
+                        <button
+                          type="button"
+                          onClick={() => handleSaveApiConfig({ clearSecondaryKey: true })}
+                          className="text-[11px] text-[#B43C3C] hover:underline cursor-pointer"
+                        >
+                          清除已存 Key ({apiConfig.secondary.keyPreview})
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <input
+                        id="secondary-key"
+                        type={showSecondaryKey ? 'text' : 'password'}
+                        value={secondaryKeyInput}
+                        onChange={(e) => setSecondaryKeyInput(e.target.value)}
+                        placeholder={
+                          apiConfig?.secondary.hasKey
+                            ? `已配置（${apiConfig.secondary.keyPreview}），留空则保持不变`
+                            : 'sk-...'
+                        }
+                        className="w-full pl-3 pr-9 py-2 text-xs font-mono bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSecondaryKey((v) => !v)}
+                        aria-label={showSecondaryKey ? '隐藏密钥' : '显示密钥'}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#66736B] hover:text-[#1B241F] cursor-pointer"
+                      >
+                        {showSecondaryKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="secondary-model" className="text-xs font-medium text-[#1B241F]">
+                      模型名称 (Model)
+                    </label>
+                    <input
+                      id="secondary-model"
+                      value={secondaryModel}
+                      onChange={(e) => setSecondaryModel(e.target.value)}
+                      placeholder="deepseek-chat / gpt-4o-mini"
+                      className="w-full px-3 py-2 text-xs font-mono bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-[#ECEFE9] flex items-center justify-between gap-3">
+                  <span className="text-[11px] text-[#66736B]">
+                    {apiConfig?.secondary.source === 'env'
+                      ? '来源：服务端环境变量'
+                      : apiConfig?.secondary.source === 'runtime'
+                      ? '来源：后台页面填写'
+                      : '未填写'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleTestChannel('secondary')}
+                    disabled={testingChannel === 'secondary'}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-[#2E5B45] bg-[#F2F5F1] hover:bg-[#E4E8E2] rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>{testingChannel === 'secondary' ? '测试中...' : '测试副 API'}</span>
+                  </button>
+                </div>
+
+                {pingResults.secondary && (
+                  <div
+                    className={`p-3 rounded-xl text-xs border ${
+                      pingResults.secondary.ok
+                        ? 'bg-[#2E5B45]/6 border-[#2E5B45]/25 text-[#2E5B45]'
+                        : 'bg-[#FDF5F5] border-[#E8D0D0] text-[#B43C3C]'
+                    }`}
+                  >
+                    <p className="font-medium">{pingResults.secondary.message}</p>
+                    {pingResults.secondary.latencyMs > 0 && (
+                      <p className="font-mono text-[11px] opacity-80 mt-0.5">
+                        {pingResults.secondary.latencyMs} ms
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Per-task API Routing Table */}
+            <div className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-[#1B241F]">
+                    单任务 API 路由分配
+                  </h3>
+                  <p className="text-xs text-[#5A665E] mt-0.5">
+                    未指定副 API 或副 API 未配置时，所有任务与账号总分析均默认走主 API（修改后点击上方「保存全部配置」生效）。
+                  </p>
+                </div>
+              </div>
+
+              <div className="border border-[#E4E8E2] rounded-xl overflow-hidden">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[#F2F5F1] text-[#5A665E]">
+                    <tr>
+                      <th className="py-2.5 px-4 font-medium">编号</th>
+                      <th className="py-2.5 px-4 font-medium">测评项目</th>
+                      <th className="py-2.5 px-4 font-medium text-right">分析调用通道</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#ECEFE9]">
+                    {modules.map((mod) => {
+                      const assigned: ApiChannelId =
+                        taskOverrides[mod.id] === 'secondary' ? 'secondary' : 'primary';
+                      return (
+                        <tr key={mod.id} className="hover:bg-[#F7F8F6]">
+                          <td className="py-2.5 px-4 font-mono tabular-nums text-[#66736B]">
+                            {mod.code}
+                          </td>
+                          <td className="py-2.5 px-4 font-medium text-[#1B241F]">
+                            {mod.title}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <select
+                              aria-label={`${mod.title} 调用通道`}
+                              value={assigned}
+                              onChange={(e) =>
+                                handleTaskOverrideChange(mod.id, e.target.value as ApiChannelId)
+                              }
+                              className="px-2.5 py-1.5 text-xs bg-[#F7F8F6] border border-[#DCE3DD] rounded-lg focus:outline-none focus:border-[#2E5B45]"
+                            >
+                              <option value="primary">主 API（默认）</option>
+                              <option value="secondary">副 API</option>
+                            </select>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* API Call Logs */}
+            <div className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-[#1B241F]">
+                    调用记录（最近 {apiLogs.length} 条）
+                  </h3>
+                  <p className="text-xs text-[#5A665E] mt-0.5">
+                    记录每次分析与连通性测试所走通道、模型、耗时与返回状态
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRefreshLogs}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#1B241F] bg-[#F2F5F1] hover:bg-[#E4E8E2] rounded-lg cursor-pointer transition-colors"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>刷新</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearLogs}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#66736B] hover:text-[#B43C3C] hover:bg-[#FDF5F5] rounded-lg cursor-pointer transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>清空</span>
+                  </button>
+                </div>
+              </div>
+
+              {apiLogs.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#66736B] border border-dashed border-[#DCE3DD] rounded-xl">
+                  暂无 API 调用记录
+                </div>
+              ) : (
+                <div className="border border-[#E4E8E2] rounded-xl overflow-x-auto max-h-[380px]">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#F2F5F1] text-[#5A665E] sticky top-0">
+                      <tr>
+                        <th className="py-2.5 px-3 font-medium">时间</th>
+                        <th className="py-2.5 px-3 font-medium">类型 / 任务</th>
+                        <th className="py-2.5 px-3 font-medium">通道</th>
+                        <th className="py-2.5 px-3 font-medium">模型</th>
+                        <th className="py-2.5 px-3 font-medium">状态</th>
+                        <th className="py-2.5 px-3 font-medium text-right">耗时</th>
+                        <th className="py-2.5 px-3 font-medium">说明</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#ECEFE9] font-mono tabular-nums">
+                      {apiLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-[#F7F8F6]">
+                          <td className="py-2 px-3 whitespace-nowrap text-[#66736B]">
+                            {new Date(log.timestamp).toLocaleTimeString('zh-CN', { hour12: false })}
+                          </td>
+                          <td className="py-2 px-3 font-sans whitespace-nowrap text-[#1B241F]">
+                            {log.scope === 'ping'
+                              ? '连通测试'
+                              : log.scope === 'overall'
+                              ? '总分析'
+                              : log.taskName || '单任务分析'}
+                          </td>
+                          <td className="py-2 px-3 font-sans whitespace-nowrap">
+                            {log.channel === 'secondary'
+                              ? '副 API'
+                              : log.channel === 'gemini-fallback'
+                              ? 'Gemini 回退'
+                              : '主 API'}
+                          </td>
+                          <td className="py-2 px-3 whitespace-nowrap text-[#5A665E]">
+                            {log.model}
+                          </td>
+                          <td
+                            className={`py-2 px-3 whitespace-nowrap font-medium ${
+                              log.ok ? 'text-[#2E5B45]' : 'text-[#B43C3C]'
+                            }`}
+                          >
+                            {log.ok ? `成功${log.statusCode ? ` (${log.statusCode})` : ''}` : `失败${log.statusCode ? ` (${log.statusCode})` : ''}`}
+                          </td>
+                          <td className="py-2 px-3 text-right whitespace-nowrap text-[#5A665E]">
+                            {log.latencyMs} ms
+                          </td>
+                          <td className="py-2 px-3 font-sans text-[#5A665E] max-w-[260px] truncate">
+                            {log.message}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
 
             {/* .env Template Copy Box */}
             <div className="p-6 bg-white border border-[#E4E8E2] rounded-2xl space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-sm font-semibold text-[#1B241F]">
-                  服务端密钥文件模板（.env / 部署 Secrets 面板填写）
+                  永久配置代码位置（根目录 .env 或 server.ts 顶部）
                 </h3>
                 <button
                   type="button"
                   onClick={() =>
                     handleCopyText(
                       'env',
-                      `PSYCHOLOGY_ENGINE_BASE_URL="https://api.your-domain.com/v1"\nPSYCHOLOGY_ENGINE_API_KEY="在这里填入您的大数据引擎密钥"\nREPORT_LLM_API_KEY="在这里填入您的报告大模型密钥"\nGEMINI_API_KEY="可选_AI_密钥"`
+                      `PRIMARY_API_BASE_URL="https://api.openai.com/v1"\nPRIMARY_API_KEY="sk-你的主密钥"\nPRIMARY_API_MODEL="gpt-4o-mini"\nSECONDARY_API_BASE_URL=""\nSECONDARY_API_KEY=""\nSECONDARY_API_MODEL="gpt-4o-mini"`
                     )
                   }
                   className="inline-flex items-center gap-1 text-xs font-medium text-[#2E5B45] cursor-pointer"
@@ -1255,21 +1836,24 @@ export function DeveloperWorkbench({
                   {copiedId === 'env' ? (
                     <>
                       <Check className="w-3.5 h-3.5" />
-                      <span>已复制模板</span>
+                      <span>已复制</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" />
-                      <span>复制 .env 模板</span>
+                      <span>复制模板</span>
                     </>
                   )}
                 </button>
               </div>
               <pre className="p-4 bg-[#1B241F] text-[#E6ECE8] rounded-xl text-xs font-mono overflow-x-auto leading-relaxed">
-{`PSYCHOLOGY_ENGINE_BASE_URL="https://api.your-domain.com/v1"
-PSYCHOLOGY_ENGINE_API_KEY="在这里填入您的大数据引擎密钥"
-REPORT_LLM_API_KEY="在这里填入您的报告大模型密钥"
-GEMINI_API_KEY="可选_AI_密钥"`}
+{`PRIMARY_API_BASE_URL="https://api.openai.com/v1"
+PRIMARY_API_KEY="sk-你的主密钥"
+PRIMARY_API_MODEL="gpt-4o-mini"
+
+SECONDARY_API_BASE_URL=""
+SECONDARY_API_KEY=""
+SECONDARY_API_MODEL="gpt-4o-mini"`}
               </pre>
             </div>
           </div>
