@@ -24,9 +24,15 @@ export function AdminPasswordModal({ open, onClose, onSuccess }: AdminPasswordMo
 
   if (!open) return null;
 
+  const normalizeInput = (value: string) =>
+    value
+      .normalize('NFKC')
+      .replace(/[\u200B-\u200D\uFEFF\u00A0]/g, '')
+      .trim();
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = password.trim();
+    const cleaned = normalizeInput(password);
     if (!cleaned) {
       setError('请输入访问密码');
       return;
@@ -36,16 +42,26 @@ export function AdminPasswordModal({ open, onClose, onSuccess }: AdminPasswordMo
     try {
       const res = await fetch('/api/admin/verify', {
         method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: cleaned }),
       });
-      if (res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      const data = contentType.includes('application/json')
+        ? ((await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null)
+        : null;
+
+      if (res.ok && data?.ok) {
         setPassword('');
         setError('');
         onSuccess();
+      } else if (res.status === 401 && data && data.ok === false) {
+        setError(data.error || '密码错误');
+      } else if (data?.error) {
+        setError(data.error);
       } else {
-        const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        setError(data?.error || '密码错误');
+        setError(`验证服务异常（HTTP ${res.status}），请确认后端服务正常运行后重试`);
       }
     } catch {
       setError('验证服务暂不可用，请重试');
@@ -88,7 +104,10 @@ export function AdminPasswordModal({ open, onClose, onSuccess }: AdminPasswordMo
           <input
             type={showPassword ? 'text' : 'password'}
             autoFocus
-            autoComplete="current-password"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
